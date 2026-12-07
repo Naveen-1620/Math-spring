@@ -499,7 +499,8 @@
       } else {
         drawText("PAUSED", WIDTH / 2, 166, 40, "#f3f7ff", 800);
         drawText(`SCORE ${score}  ·  LEVEL ${levelIndex + 1}`, WIDTH / 2, 240, 18, "#dce8f8", 700);
-        drawText("P / ESC TO RESUME", WIDTH / 2, 313, 15, "#58e5ed", 700);
+        drawText(`AUDIO ${audioMuted ? "OFF" : "ON"}  ·  M TOGGLE`, WIDTH / 2, 285, 13, "#9db1ce", 600);
+        drawText("P / ESC RESUME   ·   R RESTART", WIDTH / 2, 328, 14, "#58e5ed", 700);
       }
     }
 
@@ -508,6 +509,17 @@
       if (!event.repeat) pressedKeys.add(event.code);
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(event.code)) {
         event.preventDefault();
+      }
+      if (state === State.PLAYING && (event.code === "KeyP" || event.code === "Escape")) {
+        state = State.PAUSED;
+        pressedKeys.clear();
+        return;
+      }
+      if (state === State.PAUSED) {
+        if (event.code === "KeyP" || event.code === "Escape") state = State.PLAYING;
+        if (event.code === "KeyM") audioMuted = !audioMuted;
+        if (event.code === "KeyR") loadLevel(levelIndex);
+        return;
       }
       if (state === State.MENU && (event.code === "Enter" || event.code === "Space")) {
         startGame(selectedLevel);
