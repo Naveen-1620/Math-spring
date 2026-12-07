@@ -563,6 +563,8 @@
       const jumpPressed = pressedKeys.has("ArrowUp") || pressedKeys.has("KeyW") || pressedKeys.has("Space");
       const acceleration = 1750;
       const maxSpeed = 250;
+      player.coyote = Math.max(0, player.coyote - dt);
+      player.jumpBuffer = jumpPressed ? 0.12 : Math.max(0, player.jumpBuffer - dt);
       if (left !== right) {
         player.vx += (right ? 1 : -1) * acceleration * dt;
         player.facing = right ? 1 : -1;
@@ -571,9 +573,11 @@
         player.vx = Math.abs(player.vx) <= friction ? 0 : player.vx - Math.sign(player.vx) * friction;
       }
       player.vx = Math.max(-maxSpeed, Math.min(maxSpeed, player.vx));
-      if (jumpPressed && player.grounded) {
+      if (player.jumpBuffer > 0 && (player.grounded || player.coyote > 0)) {
         player.vy = -480;
         player.grounded = false;
+        player.coyote = 0;
+        player.jumpBuffer = 0;
         player.squash = 0.78;
         playSound("jump");
       }
@@ -581,9 +585,22 @@
         player.vy += 1200 * dt;
       }
       player.vy = Math.min(780, player.vy + 1360 * dt);
+      const oldX = player.x;
       const oldY = player.y;
-      player.x += player.vx * dt;
-      player.y += player.vy * dt;
+      const nextX = oldX + player.vx * dt;
+      for (const platform of platforms) {
+        if (!isPlatformSolid(platform)) continue;
+        const overlapsY = player.y + player.h > platform.y && player.y < platform.y + platform.h;
+        if (!overlapsY) continue;
+        if (player.vx > 0 && oldX + player.w <= platform.x && nextX + player.w > platform.x) {
+          player.x = platform.x - player.w;
+          player.vx = 0;
+        } else if (player.vx < 0 && oldX >= platform.x + platform.w && nextX < platform.x + platform.w) {
+          player.x = platform.x + platform.w;
+          player.vx = 0;
+        }
+      }
+      if (player.vx !== 0) player.x = nextX;
       player.x = Math.max(0, Math.min(WIDTH - player.w, player.x));
       if (player.y < 86) {
         player.y = 86;
@@ -591,20 +608,37 @@
       }
 
       player.grounded = false;
+      let verticalCollision = false;
+      const nextY = player.y + player.vy * dt;
       if (player.vy >= 0) {
         for (const platform of platforms) {
-          if (!platform.active || platform.type === "EVEN" || platform.type === "ODD") continue;
+          if (!isPlatformSolid(platform)) continue;
           const overlapsX = player.x + player.w > platform.x && player.x < platform.x + platform.w;
-          const crossedTop = oldY + player.h <= platform.y && player.y + player.h >= platform.y;
+          const crossedTop = oldY + player.h <= platform.y && nextY + player.h >= platform.y;
           if (overlapsX && crossedTop) {
             player.y = platform.y - player.h;
             player.vy = 0;
             player.grounded = true;
+            player.coyote = 0.1;
             player.squash = 1.16;
+            if (platform.type === "CRUMBLE" && platform.crumble === 0) platform.crumble = 0.8;
+            break;
+          }
+        }
+      } else {
+        for (const platform of platforms) {
+          if (!isPlatformSolid(platform)) continue;
+          const overlapsX = player.x + player.w > platform.x && player.x < platform.x + platform.w;
+          const crossedBottom = oldY >= platform.y + platform.h && nextY < platform.y + platform.h;
+          if (overlapsX && crossedBottom) {
+            player.y = platform.y + platform.h;
+            player.vy = 0;
+            verticalCollision = true;
             break;
           }
         }
       }
+      if (!player.grounded && !verticalCollision) player.y = nextY;
       player.squash += (1 - player.squash) * Math.min(1, dt * 9);
       if (player.y > HEIGHT + 30) {
         player.x = 48;
@@ -612,6 +646,13 @@
         player.vx = 0;
         player.vy = 0;
       }
+    }
+
+    function isPlatformSolid(platform) {
+      if (!platform.active) return false;
+      if (platform.type === "EVEN") return Boolean(equation) && equation.answer % 2 === 0;
+      if (platform.type === "ODD") return Boolean(equation) && equation.answer % 2 !== 0;
+      return true;
     }
 
     function drawPlatforms() {
@@ -624,9 +665,21 @@
           CRUMBLE: ["#615039", "#ffd16a"]
         };
         const [fill, edge] = colors[platform.type] || colors.NORMAL;
+        const solid = isPlatformSolid(platform);
+        ctx.save();
+        if (!solid) {
+          ctx.globalAlpha = 0.48;
+          ctx.setLineDash([6, 5]);
+          ctx.strokeStyle = edge;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(platform.x, platform.y, platform.w, platform.h);
+          ctx.restore();
+          continue;
+        }
         roundedRect(platform.x, platform.y, platform.w, platform.h, 5, fill, edge);
         ctx.fillStyle = `${edge}66`;
         ctx.fillRect(platform.x + 8, platform.y + 4, Math.max(0, platform.w - 16), 2);
+        ctx.restore();
       }
     }
 
