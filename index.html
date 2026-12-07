@@ -85,7 +85,8 @@
           [542, 284, 116, 15], [715, 218, 112, 15], [836, 150, 104, 15],
           [0, 520, 960, 24]
         ],
-        solvedTarget: 6, timer: 45, blockers: 3
+        solvedTarget: 6, timer: 45, blockers: 3,
+        blockerRoutes: [[244, 374, 342, 374], [406, 309, 500, 309], [575, 241, 684, 241]]
       },
       {
         platforms: [
@@ -94,7 +95,9 @@
           [710, 224, 108, 15, "ODD"], [834, 158, 108, 15, "NORMAL"],
           [0, 520, 960, 24, "NORMAL"]
         ],
-        solvedTarget: 7, timer: 50, blockers: 2, bouncePads: [[170, 462], [685, 206]]
+        solvedTarget: 7, timer: 50, blockers: 2,
+        blockerRoutes: [[270, 345, 380, 345], [540, 282, 656, 282]],
+        bouncePads: [[170, 462], [685, 206]]
       },
       {
         platforms: [
@@ -103,7 +106,9 @@
           [566, 270, 92, 14, "NORMAL"], [690, 218, 90, 14, "CRUMBLE"],
           [810, 166, 132, 14, "NORMAL"], [0, 520, 960, 24, "NORMAL"]
         ],
-        solvedTarget: 8, timer: 35, blockers: 3, gates: [294, 426, 650]
+        solvedTarget: 8, timer: 35, blockers: 3,
+        blockerRoutes: [[300, 380, 405, 380], [552, 274, 660, 274], [752, 168, 834, 168]],
+        gates: [294, 426, 650]
       }
     ];
 
@@ -112,6 +117,51 @@
       grounded: false, coyote: 0, jumpBuffer: 0, squash: 1,
       invulnerable: 0, lives: 3, facing: 1, trail: 0
     };
+
+    class MovingBlocker {
+      constructor([minX, y, maxX], speed) {
+        this.minX = minX;
+        this.maxX = maxX;
+        this.x = minX;
+        this.y = y;
+        this.w = 28;
+        this.h = 22;
+        this.speed = speed;
+        this.direction = 1;
+        this.phase = Math.random() * Math.PI * 2;
+      }
+
+      update(dt) {
+        this.x += this.direction * this.speed * dt;
+        if (this.x >= this.maxX) {
+          this.x = this.maxX;
+          this.direction = -1;
+        } else if (this.x <= this.minX) {
+          this.x = this.minX;
+          this.direction = 1;
+        }
+        this.phase += dt * 5;
+      }
+
+      draw() {
+        ctx.save();
+        ctx.translate(this.x + this.w / 2, this.y + this.h / 2);
+        ctx.shadowColor = "#ff586f";
+        ctx.shadowBlur = 12 + Math.sin(this.phase) * 4;
+        roundedRect(-this.w / 2, -this.h / 2, this.w, this.h, 6, "#9e344b", "#ff8c99");
+        ctx.shadowBlur = 0;
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(side * 7, -this.h / 2);
+          ctx.lineTo(side * 12, -this.h / 2 - 7);
+          ctx.lineTo(side * 16, -this.h / 2);
+          ctx.fillStyle = "#ffb0ac";
+          ctx.fill();
+        }
+        roundedRect(-5, -4, 10, 8, 3, "#ffb1b8");
+        ctx.restore();
+      }
+    }
 
     let state = State.MENU;
     let previousTime = 0;
@@ -280,7 +330,9 @@
       player.invulnerable = 0;
       player.grounded = false;
       elapsed = 0;
-      blockers = [];
+      blockers = (definition.blockerRoutes || []).map((route, index) =>
+        new MovingBlocker([route[0], route[1], route[2]], 58 + index * 9)
+      );
       effects = [];
       particles = [];
       orbs = [];
@@ -444,6 +496,27 @@
         if (orb.wrongTime > 0) {
           orb.wrongTime -= 1 / 120;
           if (orb.wrongTime <= 0) orb.active = false;
+        }
+      }
+    }
+
+    function checkHazardCollisions() {
+      if (player.invulnerable > 0) return;
+      for (const blocker of blockers) {
+        if (player.x < blocker.x + blocker.w && player.x + player.w > blocker.x &&
+            player.y < blocker.y + blocker.h && player.y + player.h > blocker.y) {
+          player.lives -= 1;
+          player.invulnerable = 1.5;
+          player.vx = -blocker.direction * 320;
+          player.vy = -300;
+          player.grounded = false;
+          streak = 0;
+          screenShake = 0.3;
+          redFlash = 0.18;
+          burstParticles(player.x + player.w / 2, player.y + player.h / 2, "#ff6378", 14);
+          effects.push({ x: player.x + player.w / 2, y: player.y, text: "-1 SHIELD", color: "#ff8992", life: 0.9 });
+          if (player.lives <= 0) state = State.GAME_OVER;
+          break;
         }
       }
     }
@@ -730,6 +803,9 @@
         return;
       }
       updatePlayer(dt);
+      player.invulnerable = Math.max(0, player.invulnerable - dt);
+      blockers.forEach((blocker) => blocker.update(dt));
+      checkHazardCollisions();
       checkOrbCollisions();
       screenShake = Math.max(0, screenShake - dt);
       redFlash = Math.max(0, redFlash - dt);
@@ -763,6 +839,7 @@
         drawHud();
         drawPlatforms();
         drawPortal();
+        blockers.forEach((blocker) => blocker.draw());
         drawOrbs();
         for (const particle of particles) {
           ctx.globalAlpha = Math.min(1, particle.life * 2);
@@ -798,6 +875,7 @@
       drawText(`SCORE ${String(score).padStart(6, "0")}`, 28, 54, 15, "#f1f5ff", 700, "left");
       drawText(equation ? equation.text : "GET READY!", WIDTH / 2, 29, 25, "#fff1b1", 800);
       drawText(`STREAK x${Math.max(1, Math.min(3, streak))}`, WIDTH / 2, 58, 12, "#90a8cb", 700);
+      drawText(`SHIELDS ${"♥".repeat(player.lives)}`, 28, 75, 11, "#ff9ba5", 700, "left");
       const target = levelDefinitions[levelIndex].solvedTarget;
       drawText("SOLVED", 922, 23, 11, "#8da2c1", 700, "right");
       drawText(`${solved}/${target}`, 922, 51, 22, "#f6f8ff", 800, "right");
