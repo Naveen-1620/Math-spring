@@ -127,6 +127,9 @@
     let orbs = [];
     let blockers = [];
     let effects = [];
+    let particles = [];
+    let screenShake = 0;
+    let redFlash = 0;
     let elapsed = 0;
     const stars = Array.from({ length: 72 }, (_, i) => ({
       x: (i * 137 + 41) % WIDTH,
@@ -205,6 +208,7 @@
       elapsed = 0;
       blockers = [];
       effects = [];
+      particles = [];
       orbs = [];
       state = State.PLAYING;
       spawnEquation();
@@ -306,6 +310,7 @@
         const multiplier = streak >= 3 ? 3 : streak >= 2 ? 2 : 1;
         score += 100 * multiplier;
         effects.push({ x: orb.x, y: orb.y, text: `+${100 * multiplier}`, color: "#91ffce", life: 1 });
+        burstParticles(orb.x, orb.y, "#78f7d0", 18);
         if (streak >= 2) effects.push({ x: orb.x, y: orb.y - 20, text: `STREAK x${multiplier}!`, color: "#ffe17b", life: 1.1 });
         if (solved < levelDefinitions[levelIndex].solvedTarget) spawnEquation();
       } else {
@@ -315,10 +320,28 @@
         orb.wrong = true;
         orb.wrongTime = 0.55;
         effects.push({ x: orb.x, y: orb.y, text: "WRONG!", color: "#ff7687", life: 0.8 });
+        screenShake = 0.22;
+        redFlash = 0.14;
+        burstParticles(orb.x, orb.y, "#ff6378", 10);
         if (levelDefinitions[levelIndex].timer) {
           elapsed += Math.min(3, levelDefinitions[levelIndex].timer);
           effects.push({ x: orb.x, y: orb.y - 18, text: "-3s", color: "#ff8992", life: 1 });
         }
+      }
+    }
+
+    function burstParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 45 + Math.random() * 175;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 0.35 + Math.random() * 0.45,
+          color,
+          size: 2 + Math.random() * 3
+        });
       }
     }
 
@@ -539,6 +562,15 @@
       }
       updatePlayer(dt);
       checkOrbCollisions();
+      screenShake = Math.max(0, screenShake - dt);
+      redFlash = Math.max(0, redFlash - dt);
+      particles = particles.filter((particle) => {
+        particle.life -= dt;
+        particle.vy += 220 * dt;
+        particle.x += particle.vx * dt;
+        particle.y += particle.vy * dt;
+        return particle.life > 0;
+      });
       const portal = portalRect();
       if (solved >= levelDefinitions[levelIndex].solvedTarget &&
           player.x < portal.x + portal.w && player.x + player.w > portal.x &&
@@ -552,21 +584,40 @@
     }
 
     function render() {
+      ctx.save();
+      if (state === State.PLAYING && screenShake > 0) {
+        const amount = screenShake * 24;
+        ctx.translate((Math.random() - 0.5) * amount, (Math.random() - 0.5) * amount);
+      }
       drawBackdrop(previousTime);
       if (state === State.PLAYING) {
         drawHud();
         drawPlatforms();
         drawPortal();
         drawOrbs();
+        for (const particle of particles) {
+          ctx.globalAlpha = Math.min(1, particle.life * 2);
+          ctx.fillStyle = particle.color;
+          ctx.fillRect(particle.x, particle.y, particle.size, particle.size);
+        }
+        ctx.globalAlpha = 1;
         drawPlayer();
         for (const effect of effects) {
           ctx.globalAlpha = Math.min(1, effect.life * 2);
           drawText(effect.text, effect.x, effect.y, 15, effect.color, 800);
         }
         ctx.globalAlpha = 1;
+        if (redFlash > 0) {
+          ctx.globalAlpha = redFlash / 0.14 * 0.32;
+          ctx.fillStyle = "#ff344f";
+          ctx.fillRect(0, 0, WIDTH, HEIGHT);
+          ctx.globalAlpha = 1;
+        }
+        ctx.restore();
         return;
       }
       drawStateScreen();
+      ctx.restore();
     }
 
     function drawHud() {
