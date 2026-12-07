@@ -330,6 +330,7 @@
     function render() {
       drawBackdrop(previousTime);
       if (state === State.PLAYING) {
+        drawHud();
         drawPlatforms();
         drawPlayer();
         return;
@@ -343,6 +344,24 @@
       drawText("PRESS ENTER OR SPACE TO START", WIDTH / 2, 344, 17, "#ffe17b", 700);
       ctx.globalAlpha = 1;
       drawText("MOVE  ← → / A D     JUMP  ↑ / W / SPACE", WIDTH / 2, 386, 13, "#7f96b7", 500);
+    }
+
+    function drawHud() {
+      ctx.fillStyle = "#0a1020ee";
+      ctx.fillRect(0, 0, WIDTH, 82);
+      ctx.fillStyle = "#58e5ed";
+      ctx.fillRect(0, 80, WIDTH, 2);
+      drawText(`LEVEL ${levelIndex + 1}`, 28, 24, 14, "#58e5ed", 800, "left");
+      drawText(`SCORE ${String(score).padStart(6, "0")}`, 28, 54, 15, "#f1f5ff", 700, "left");
+      drawText(equation ? equation.text : "GET READY!", WIDTH / 2, 29, 25, "#fff1b1", 800);
+      drawText(`STREAK x${Math.max(1, Math.min(3, streak))}`, WIDTH / 2, 58, 12, "#90a8cb", 700);
+      const target = levelDefinitions[levelIndex].solvedTarget;
+      drawText("SOLVED", 922, 23, 11, "#8da2c1", 700, "right");
+      drawText(`${solved}/${target}`, 922, 51, 22, "#f6f8ff", 800, "right");
+      if (levelDefinitions[levelIndex].timer) {
+        const remaining = Math.max(0, levelDefinitions[levelIndex].timer - elapsed);
+        drawText(`TIME ${remaining.toFixed(1)}s`, 480, 75, 10, remaining < 10 ? "#ff757f" : "#b8c5d9", 700);
+      }
     }
 
     let accumulator = 0;
