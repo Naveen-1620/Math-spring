@@ -178,6 +178,9 @@
     let attempts = 0;
     let mistakes = 0;
     let speedBoost = 0;
+    let paritySolid = null;
+    let parityTarget = null;
+    let parityWarning = 0;
     let equation = null;
     let orbs = [];
     let blockers = [];
@@ -334,6 +337,9 @@
       player.grounded = false;
       elapsed = 0;
       speedBoost = 0;
+      paritySolid = null;
+      parityTarget = null;
+      parityWarning = 0;
       blockers = (definition.blockerRoutes || []).map((route, index) =>
         new MovingBlocker([route[0], route[1], route[2]], 58 + index * 9)
       );
@@ -429,6 +435,10 @@
 
     function spawnEquation() {
       equation = generateEquation(levelIndex + 1);
+      if (levelIndex === 2) {
+        parityTarget = equation.answer % 2 === 0 ? "EVEN" : "ODD";
+        parityWarning = 0.4;
+      }
       const candidates = platforms.filter((platform) =>
         platform.y < HEIGHT - 30 && platform.active && platform.w > 54
       );
@@ -757,8 +767,7 @@
 
     function isPlatformSolid(platform) {
       if (!platform.active) return false;
-      if (platform.type === "EVEN") return Boolean(equation) && equation.answer % 2 === 0;
-      if (platform.type === "ODD") return Boolean(equation) && equation.answer % 2 !== 0;
+      if (platform.type === "EVEN" || platform.type === "ODD") return paritySolid === platform.type;
       return true;
     }
 
@@ -774,8 +783,13 @@
         const [fill, edge] = colors[platform.type] || colors.NORMAL;
         const solid = isPlatformSolid(platform);
         ctx.save();
+        if (levelIndex === 2 && parityWarning > 0) {
+          ctx.globalAlpha = 0.35 + Math.sin(elapsed * 38) * 0.22;
+          ctx.shadowColor = parityTarget === platform.type ? edge : "#9ba9bd";
+          ctx.shadowBlur = parityTarget === platform.type ? 18 : 4;
+        }
         if (!solid) {
-          ctx.globalAlpha = 0.48;
+          ctx.globalAlpha = Math.min(ctx.globalAlpha, 0.48);
           ctx.setLineDash([6, 5]);
           ctx.strokeStyle = edge;
           ctx.lineWidth = 2;
@@ -838,6 +852,10 @@
       }
       updatePlayer(dt);
       elapsed += dt;
+      if (parityWarning > 0) {
+        parityWarning = Math.max(0, parityWarning - dt);
+        if (parityWarning === 0) paritySolid = parityTarget;
+      }
       speedBoost = Math.max(0, speedBoost - dt);
       if (speedBoost > 0) {
         player.trail += dt;
