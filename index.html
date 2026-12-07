@@ -178,6 +178,7 @@
     let attempts = 0;
     let mistakes = 0;
     let speedBoost = 0;
+    let remainingTimeTotal = 0;
     let paritySolid = null;
     let parityTarget = null;
     let parityWarning = 0;
@@ -364,6 +365,7 @@
       score = 0;
       attempts = 0;
       mistakes = 0;
+      remainingTimeTotal = 0;
       loadLevel(index, false);
     }
 
@@ -710,13 +712,36 @@
     function finishLevel() {
       playSound("clear");
       saveData.unlockedLevel = Math.max(saveData.unlockedLevel, Math.min(4, levelIndex + 2));
+      const duration = levelDefinitions[levelIndex].timer;
+      if (duration) remainingTimeTotal += Math.max(0, duration - elapsed);
       saveProgress();
       if (levelIndex === levelDefinitions.length - 1) {
         state = State.VICTORY;
-        recordHighScore();
+        recordRunSummary();
       } else {
         state = State.LEVEL_CLEAR;
       }
+    }
+
+    function accuracyPercent() {
+      return attempts ? Math.round(((attempts - mistakes) / attempts) * 100) : 0;
+    }
+
+    function calculateRank() {
+      const scorePoints = score >= 3200 ? 2 : score >= 2200 ? 1 : 0;
+      const accuracy = accuracyPercent();
+      const accuracyPoints = accuracy >= 90 ? 2 : accuracy >= 75 ? 1 : 0;
+      const timePoints = remainingTimeTotal >= 70 ? 2 : remainingTimeTotal >= 35 ? 1 : 0;
+      const points = scorePoints + accuracyPoints + timePoints;
+      return points >= 5 ? "S" : points >= 3 ? "A" : points >= 1 ? "B" : "C";
+    }
+
+    function recordRunSummary() {
+      const rank = calculateRank();
+      const rankValue = { S: 4, A: 3, B: 2, C: 1 };
+      if (rankValue[rank] > (rankValue[saveData.bestRank] || 0)) saveData.bestRank = rank;
+      saveData.highScore = Math.max(saveData.highScore, score);
+      saveProgress();
     }
 
     function drawPortal() {
@@ -759,8 +784,9 @@
       } else if (state === State.VICTORY) {
         drawText("VICTORY!", WIDTH / 2, 163, 42, "#ffe17b", 800);
         drawText("ALL COURSES CLEARED", WIDTH / 2, 218, 17, "#dce8f8", 700);
-        drawText(`FINAL SCORE  ${score}`, WIDTH / 2, 273, 22, "#a7ffd6", 800);
-        drawText("PRESS ENTER TO RETURN TO TITLE", WIDTH / 2, 344, 15, "#58e5ed", 700);
+        drawText(`RANK ${calculateRank()}   ·   FINAL SCORE ${score}`, WIDTH / 2, 267, 22, "#a7ffd6", 800);
+        drawText(`ACCURACY ${accuracyPercent()}%   ·   TIME BONUS ${Math.floor(remainingTimeTotal)}s`, WIDTH / 2, 310, 14, "#dce8f8", 700);
+        drawText("PRESS ENTER TO RETURN TO TITLE", WIDTH / 2, 357, 15, "#58e5ed", 700);
       } else if (state === State.GAME_OVER) {
         drawText("RUN OVER", WIDTH / 2, 166, 40, "#ff7887", 800);
         drawText(`SCORE ${score}  ·  LEVEL ${levelIndex + 1}`, WIDTH / 2, 242, 19, "#dce8f8", 700);
