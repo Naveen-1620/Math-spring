@@ -181,6 +181,7 @@
     let paritySolid = null;
     let parityTarget = null;
     let parityWarning = 0;
+    let plasmaTideY = HEIGHT + 24;
     let equation = null;
     let orbs = [];
     let blockers = [];
@@ -341,6 +342,7 @@
       paritySolid = null;
       parityTarget = null;
       parityWarning = 0;
+      plasmaTideY = HEIGHT + 24;
       blockers = (definition.blockerRoutes || []).map((route, index) =>
         new MovingBlocker([route[0], route[1], route[2]], 58 + index * 9)
       );
@@ -567,6 +569,40 @@
           break;
         }
       }
+    }
+
+    function checkPlasmaTide() {
+      if (levelIndex !== 3 || player.invulnerable > 0 || player.y + player.h < plasmaTideY) return;
+      player.lives -= 1;
+      player.y = 110;
+      player.vy = 0;
+      player.invulnerable = 1.5;
+      streak = 0;
+      speedBoost = 0;
+      screenShake = 0.3;
+      redFlash = 0.18;
+      burstParticles(player.x + player.w / 2, plasmaTideY, "#ff6d9d", 18);
+      effects.push({ x: player.x + player.w / 2, y: plasmaTideY, text: "-1 SHIELD", color: "#ff8992", life: 0.9 });
+      if (player.lives <= 0) state = State.GAME_OVER;
+    }
+
+    function drawPlasmaTide() {
+      if (levelIndex !== 3) return;
+      const top = plasmaTideY + Math.sin(elapsed * 3) * 4;
+      const gradient = ctx.createLinearGradient(0, top, 0, HEIGHT);
+      gradient.addColorStop(0, "#ff497cbb");
+      gradient.addColorStop(1, "#7b2366dd");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, top, WIDTH, HEIGHT - top);
+      ctx.strokeStyle = "#ffb0ca";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let x = 0; x <= WIDTH; x += 8) {
+        const y = top + Math.sin(x * 0.035 + elapsed * 4) * 4;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
     }
 
     function checkBouncePads(dt) {
@@ -903,6 +939,7 @@
       }
       updatePlayer(dt);
       elapsed += dt;
+      if (levelIndex === 3) plasmaTideY -= 6 * dt;
       for (const platform of platforms) {
         if (platform.type !== "CRUMBLE") continue;
         if (platform.active && platform.crumble > 0) {
@@ -943,6 +980,7 @@
       player.invulnerable = Math.max(0, player.invulnerable - dt);
       blockers.forEach((blocker) => blocker.update(dt));
       checkHazardCollisions();
+      checkPlasmaTide();
       checkBouncePads(dt);
       checkOrbCollisions(dt);
       if (levelDefinitions[levelIndex].timer && elapsed >= levelDefinitions[levelIndex].timer) {
@@ -980,6 +1018,7 @@
       if (state === State.PLAYING) {
         drawHud();
         drawPlatforms();
+        drawPlasmaTide();
         drawPortal();
         blockers.forEach((blocker) => blocker.draw());
         drawBouncePads();
