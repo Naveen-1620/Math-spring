@@ -1,1 +1,104 @@
 
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <title>Math Sprint // G0376</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      background: #090d18;
+      color: #eff5ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 42%, #17233a 0, #0d1424 44%, #090d18 78%);
+    }
+
+    main {
+      width: min(100vw, 960px);
+      padding: 12px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      border: 1px solid #263651;
+      border-radius: 12px;
+      background: #0c1423;
+      box-shadow: 0 24px 80px #0009, 0 0 48px #52e6f322;
+      image-rendering: pixelated;
+      touch-action: none;
+    }
+
+    @media (max-width: 600px) {
+      main { padding: 5px; }
+      canvas { border-radius: 7px; }
+    }
+  </style>
+</head>
+<body>
+  <main aria-label="Math Sprint arcade game">
+    <canvas id="game" width="960" height="540" aria-label="Math Sprint game area">
+      Your browser does not support HTML canvas.
+    </canvas>
+  </main>
+  <script>
+    "use strict";
+    const canvas = document.querySelector("#game");
+    const ctx = canvas.getContext("2d");
+    const WIDTH = canvas.width;
+    const HEIGHT = canvas.height;
+    const State = Object.freeze({
+      MENU: "MENU",
+      PLAYING: "PLAYING",
+      LEVEL_CLEAR: "LEVEL_CLEAR",
+      GAME_OVER: "GAME_OVER",
+      PAUSED: "PAUSED",
+      VICTORY: "VICTORY"
+    });
+
+    let state = State.MENU;
+    let previousTime = 0;
+
+    function update(dt) {
+      void dt;
+    }
+
+    function render() {
+      ctx.fillStyle = "#0c1423";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.fillStyle = "#eef5ff";
+      ctx.font = "700 36px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("MATH SPRINT // G0376", WIDTH / 2, HEIGHT / 2);
+      ctx.font = "16px Trebuchet MS, sans-serif";
+      ctx.fillStyle = "#93a8c7";
+      ctx.fillText(`SYSTEM ${state} · BUILDING TRAINING COURSE`, WIDTH / 2, HEIGHT / 2 + 34);
+    }
+
+    function frame(timestamp) {
+      const dt = Math.min((timestamp - previousTime) / 1000 || 0, 0.05);
+      previousTime = timestamp;
+      update(dt);
+      render();
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
