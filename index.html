@@ -184,6 +184,7 @@
     let equation = null;
     let orbs = [];
     let blockers = [];
+    let bouncePads = [];
     let effects = [];
     let particles = [];
     let screenShake = 0;
@@ -343,6 +344,9 @@
       blockers = (definition.blockerRoutes || []).map((route, index) =>
         new MovingBlocker([route[0], route[1], route[2]], 58 + index * 9)
       );
+      bouncePads = (definition.bouncePads || []).map(([x, y]) => ({
+        x: x - 17, y, w: 34, h: 10, cooldown: 0, phase: 0
+      }));
       effects = [];
       particles = [];
       orbs = [];
@@ -562,6 +566,37 @@
           if (player.lives <= 0) state = State.GAME_OVER;
           break;
         }
+      }
+    }
+
+    function checkBouncePads(dt) {
+      for (const pad of bouncePads) {
+        pad.cooldown = Math.max(0, pad.cooldown - dt);
+        pad.phase += dt * 12;
+        const overlaps = player.x < pad.x + pad.w && player.x + player.w > pad.x &&
+          player.y + player.h >= pad.y - 20 && player.y + player.h <= pad.y + pad.h + 10;
+        if (overlaps && player.vy >= 0 && pad.cooldown === 0) {
+          player.y = Math.min(player.y, pad.y - player.h);
+          player.vy = -690;
+          player.grounded = false;
+          player.coyote = 0;
+          pad.cooldown = 0.35;
+          playSound("spring");
+          burstParticles(pad.x + pad.w / 2, pad.y, "#75f2ff", 12);
+        }
+      }
+    }
+
+    function drawBouncePads() {
+      for (const pad of bouncePads) {
+        const compression = pad.cooldown > 0 ? 1 - Math.sin(pad.phase) * 0.12 : 1 + Math.sin(pad.phase) * 0.08;
+        ctx.save();
+        ctx.translate(pad.x + pad.w / 2, pad.y + pad.h / 2);
+        ctx.scale(1, compression);
+        ctx.shadowColor = "#62edff";
+        ctx.shadowBlur = 12;
+        roundedRect(-pad.w / 2, -pad.h / 2, pad.w, pad.h, 5, "#238da0", "#9cf6ff");
+        ctx.restore();
       }
     }
 
@@ -875,6 +910,7 @@
       player.invulnerable = Math.max(0, player.invulnerable - dt);
       blockers.forEach((blocker) => blocker.update(dt));
       checkHazardCollisions();
+      checkBouncePads(dt);
       checkOrbCollisions(dt);
       if (levelDefinitions[levelIndex].timer && elapsed >= levelDefinitions[levelIndex].timer) {
         state = State.GAME_OVER;
@@ -913,6 +949,7 @@
         drawPlatforms();
         drawPortal();
         blockers.forEach((blocker) => blocker.draw());
+        drawBouncePads();
         drawOrbs();
         for (const particle of particles) {
           ctx.globalAlpha = Math.min(1, particle.life * 2);
