@@ -133,6 +133,35 @@
     let audioContext = null;
     let audioMuted = false;
     let elapsed = 0;
+    const SAVE_KEY = "mathSprintSave";
+    let saveData = { highScore: 0, unlockedLevel: 1, bestRank: "—" };
+    try {
+      const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}");
+      saveData = {
+        highScore: Number.isFinite(saved.highScore) ? Math.max(0, saved.highScore) : 0,
+        unlockedLevel: Number.isFinite(saved.unlockedLevel) ? Math.max(1, Math.min(4, saved.unlockedLevel)) : 1,
+        bestRank: ["S", "A", "B", "C"].includes(saved.bestRank) ? saved.bestRank : "—"
+      };
+      saveData.highScore = Math.max(saveData.highScore, Number(localStorage.getItem("mathSprintHighScore")) || 0);
+    } catch (error) {
+      console.warn("Game progress could not be loaded.", error);
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+        localStorage.setItem("mathSprintHighScore", String(saveData.highScore));
+      } catch (error) {
+        console.warn("Game progress could not be saved.", error);
+      }
+    }
+
+    function recordHighScore() {
+      if (score > saveData.highScore) {
+        saveData.highScore = score;
+        saveProgress();
+      }
+    }
     const stars = Array.from({ length: 72 }, (_, i) => ({
       x: (i * 137 + 41) % WIDTH,
       y: (i * 83 + 19) % HEIGHT,
@@ -409,8 +438,11 @@
 
     function finishLevel() {
       playSound("clear");
+      saveData.unlockedLevel = Math.max(saveData.unlockedLevel, Math.min(4, levelIndex + 2));
+      saveProgress();
       if (levelIndex === levelDefinitions.length - 1) {
         state = State.VICTORY;
+        recordHighScore();
       } else {
         state = State.LEVEL_CLEAR;
       }
@@ -445,9 +477,7 @@
         drawText("PRESS ENTER OR SPACE TO START", WIDTH / 2, 293, 17, "#ffe17b", 700);
         ctx.globalAlpha = 1;
         drawText("MOVE  ← → / A D     JUMP  ↑ / W / SPACE", WIDTH / 2, 331, 13, "#7f96b7", 500);
-        let best = 0;
-        try { best = Number(localStorage.getItem("mathSprintHighScore")) || 0; } catch (error) { console.warn("High score storage unavailable.", error); }
-        drawText(`BEST SCORE ${String(best).padStart(6, "0")}`, WIDTH / 2, 375, 12, "#8fa4c4", 700);
+        drawText(`BEST SCORE ${String(saveData.highScore).padStart(6, "0")}   BEST RANK ${saveData.bestRank}`, WIDTH / 2, 375, 12, "#8fa4c4", 700);
       } else if (state === State.LEVEL_CLEAR) {
         drawText("COURSE CLEAR!", WIDTH / 2, 166, 38, "#a7ffd6", 800);
         drawText(`LEVEL ${levelIndex + 1} COMPLETE`, WIDTH / 2, 225, 17, "#dce8f8", 700);
