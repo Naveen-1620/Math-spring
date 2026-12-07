@@ -808,7 +808,6 @@
 
     function drawPlatforms() {
       for (const platform of platforms) {
-        if (!platform.active) continue;
         const colors = {
           NORMAL: ["#344968", "#64e8ed"],
           EVEN: ["#1c7182", "#62edff"],
@@ -816,7 +815,21 @@
           CRUMBLE: ["#615039", "#ffd16a"]
         };
         const [fill, edge] = colors[platform.type] || colors.NORMAL;
+        if (!platform.active) {
+          if (platform.type === "CRUMBLE" && platform.crumbleCooldown > 0) {
+            ctx.save();
+            ctx.globalAlpha = 0.18;
+            ctx.setLineDash([5, 6]);
+            ctx.strokeStyle = edge;
+            ctx.strokeRect(platform.x, platform.y, platform.w, platform.h);
+            ctx.restore();
+          }
+          continue;
+        }
         const solid = isPlatformSolid(platform);
+        const shake = platform.type === "CRUMBLE" && platform.crumble > 0
+          ? Math.sin(elapsed * 58) * 1.8
+          : 0;
         ctx.save();
         if (levelIndex === 2 && parityWarning > 0) {
           ctx.globalAlpha = 0.35 + Math.sin(elapsed * 38) * 0.22;
@@ -828,13 +841,16 @@
           ctx.setLineDash([6, 5]);
           ctx.strokeStyle = edge;
           ctx.lineWidth = 2;
-          ctx.strokeRect(platform.x, platform.y, platform.w, platform.h);
+          ctx.strokeRect(platform.x + shake, platform.y, platform.w, platform.h);
           ctx.restore();
           continue;
         }
-        roundedRect(platform.x, platform.y, platform.w, platform.h, 5, fill, edge);
+        if (platform.type === "CRUMBLE" && platform.crumble > 0.2 && platform.crumble < 0.8) {
+          ctx.globalAlpha = Math.sin(elapsed * 38) > 0 ? 0.45 : 1;
+        }
+        roundedRect(platform.x + shake, platform.y, platform.w, platform.h, 5, fill, edge);
         ctx.fillStyle = `${edge}66`;
-        ctx.fillRect(platform.x + 8, platform.y + 4, Math.max(0, platform.w - 16), 2);
+        ctx.fillRect(platform.x + shake + 8, platform.y + 4, Math.max(0, platform.w - 16), 2);
         ctx.restore();
       }
     }
@@ -887,6 +903,23 @@
       }
       updatePlayer(dt);
       elapsed += dt;
+      for (const platform of platforms) {
+        if (platform.type !== "CRUMBLE") continue;
+        if (platform.active && platform.crumble > 0) {
+          platform.crumble -= dt;
+          if (platform.crumble <= 0) {
+            platform.active = false;
+            platform.crumble = 0;
+            platform.crumbleCooldown = 3;
+          }
+        } else if (!platform.active && platform.crumbleCooldown > 0) {
+          platform.crumbleCooldown -= dt;
+          if (platform.crumbleCooldown <= 0) {
+            platform.crumbleCooldown = 0;
+            platform.active = true;
+          }
+        }
+      }
       if (parityWarning > 0) {
         parityWarning = Math.max(0, parityWarning - dt);
         if (parityWarning === 0) paritySolid = parityTarget;
