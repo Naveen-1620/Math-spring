@@ -130,6 +130,8 @@
     let particles = [];
     let screenShake = 0;
     let redFlash = 0;
+    let audioContext = null;
+    let audioMuted = false;
     let elapsed = 0;
     const stars = Array.from({ length: 72 }, (_, i) => ({
       x: (i * 137 + 41) % WIDTH,
@@ -157,6 +159,47 @@
       ctx.textAlign = align;
       ctx.textBaseline = "middle";
       ctx.fillText(text, x, y);
+    }
+
+    function ensureAudio() {
+      if (audioMuted) return null;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+      if (!audioContext) audioContext = new AudioContextClass();
+      if (audioContext.state === "suspended") {
+        audioContext.resume().catch((error) => console.warn("Audio could not resume.", error));
+      }
+      return audioContext;
+    }
+
+    function tone(frequency, duration, type = "square", delay = 0, endFrequency = frequency) {
+      const audio = ensureAudio();
+      if (!audio) return;
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      const start = audio.currentTime + delay;
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, start);
+      oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), start + duration);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.09, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      oscillator.connect(gain);
+      gain.connect(audio.destination);
+      oscillator.start(start);
+      oscillator.stop(start + duration + 0.02);
+    }
+
+    function playSound(name) {
+      if (name === "jump") tone(240, 0.12, "triangle", 0, 620);
+      if (name === "correct") {
+        [523, 659, 784].forEach((frequency, index) => tone(frequency, 0.16, "square", index * 0.07));
+      }
+      if (name === "wrong") tone(190, 0.28, "sawtooth", 0, 75);
+      if (name === "clear") {
+        [392, 494, 587, 784].forEach((frequency, index) => tone(frequency, 0.3, "triangle", index * 0.11));
+      }
+      if (name === "spring") tone(180, 0.28, "triangle", 0, 900);
     }
 
     function drawBackdrop(time) {
@@ -235,6 +278,7 @@
           text = `${a} × ${b} = ?`;
           answer = a * b;
         } else {
+          playSound("wrong");
           const divisor = Math.floor(Math.random() * 9) + 2;
           const quotient = Math.floor(Math.random() * 9) + 2;
           text = `${divisor * quotient} ÷ ${divisor} = ?`;
@@ -305,6 +349,7 @@
       if (!orb.active || orb.disabled || !equation) return;
       orb.active = false;
       if (orb.value === equation.answer) {
+        playSound("correct");
         solved += 1;
         streak += 1;
         const multiplier = streak >= 3 ? 3 : streak >= 2 ? 2 : 1;
@@ -363,6 +408,7 @@
     }
 
     function finishLevel() {
+      playSound("clear");
       if (levelIndex === levelDefinitions.length - 1) {
         state = State.VICTORY;
       } else {
@@ -460,6 +506,7 @@
         player.vy = -480;
         player.grounded = false;
         player.squash = 0.78;
+        playSound("jump");
       }
       if (!keys.has("ArrowUp") && !keys.has("KeyW") && !keys.has("Space") && player.vy < -180) {
         player.vy += 1200 * dt;
