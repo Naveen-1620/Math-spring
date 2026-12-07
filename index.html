@@ -309,7 +309,6 @@
           text = `${a} × ${b} = ?`;
           answer = a * b;
         } else {
-          playSound("wrong");
           const divisor = Math.floor(Math.random() * 9) + 2;
           const quotient = Math.floor(Math.random() * 9) + 2;
           text = `${divisor * quotient} ÷ ${divisor} = ?`;
@@ -342,16 +341,27 @@
         }
       }
 
-      const distractors = new Set();
+      const distractors = [];
       const offsets = [1, -1, 2, -2, 3, -3, 5, -5];
-      while (distractors.size < 3) {
-        const candidate = answer + offsets[Math.floor(Math.random() * offsets.length)];
-        if (candidate >= 0 && candidate !== answer) distractors.add(candidate);
+      for (const offset of offsets) {
+        const candidate = answer + offset;
+        if (candidate >= 0 && !distractors.includes(candidate) &&
+            (level !== 3 || candidate % 2 !== answer % 2)) {
+          distractors.push(candidate);
+          break;
+        }
       }
-      if (level === 3 && ![answer, ...distractors].some((value) => value % 2 !== answer % 2)) {
-        distractors.add(answer + (answer % 2 === 0 ? 1 : 2));
+      for (const offset of offsets) {
+        const candidate = answer + offset;
+        if (candidate >= 0 && candidate !== answer && !distractors.includes(candidate)) distractors.push(candidate);
+        if (distractors.length === 3) break;
       }
-      const choices = [answer, ...distractors].slice(0, 4);
+      let fallback = 1;
+      while (distractors.length < 3) {
+        const candidate = answer + fallback++;
+        if (!distractors.includes(candidate)) distractors.push(candidate);
+      }
+      const choices = [answer, ...distractors];
       for (let i = choices.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [choices[i], choices[j]] = [choices[j], choices[i]];
