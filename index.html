@@ -73,21 +73,97 @@
 
     let state = State.MENU;
     let previousTime = 0;
+    let menuPulse = 0;
+    const keys = new Set();
+    const stars = Array.from({ length: 72 }, (_, i) => ({
+      x: (i * 137 + 41) % WIDTH,
+      y: (i * 83 + 19) % HEIGHT,
+      size: i % 9 === 0 ? 2 : 1,
+      phase: i * 0.7
+    }));
+
+    function roundedRect(x, y, width, height, radius, fill, stroke) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, height, radius);
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+      }
+    }
+
+    function drawText(text, x, y, size, color, weight = 600, align = "center") {
+      ctx.fillStyle = color;
+      ctx.font = `${weight} ${size}px Trebuchet MS, Segoe UI, sans-serif`;
+      ctx.textAlign = align;
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, x, y);
+    }
+
+    function drawBackdrop(time) {
+      const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+      gradient.addColorStop(0, "#101b30");
+      gradient.addColorStop(1, "#0b1120");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.save();
+      stars.forEach((star) => {
+        const alpha = 0.25 + (Math.sin(time * 0.0015 + star.phase) + 1) * 0.2;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = "#b8d7ff";
+        ctx.fillRect(star.x, star.y, star.size, star.size);
+      });
+      ctx.restore();
+      ctx.strokeStyle = "#23324b";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < WIDTH; x += 48) {
+        ctx.beginPath();
+        ctx.moveTo(x, 90);
+        ctx.lineTo(x, HEIGHT);
+        ctx.stroke();
+      }
+      for (let y = 90; y < HEIGHT; y += 48) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(WIDTH, y);
+        ctx.stroke();
+      }
+    }
+
+    function startGame() {
+      state = State.PLAYING;
+    }
+
+    window.addEventListener("keydown", (event) => {
+      keys.add(event.code);
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(event.code)) {
+        event.preventDefault();
+      }
+      if (state === State.MENU && (event.code === "Enter" || event.code === "Space")) {
+        startGame();
+      }
+    });
+
+    window.addEventListener("keyup", (event) => keys.delete(event.code));
 
     function update(dt) {
-      void dt;
+      menuPulse += dt;
     }
 
     function render() {
-      ctx.fillStyle = "#0c1423";
-      ctx.fillRect(0, 0, WIDTH, HEIGHT);
-      ctx.fillStyle = "#eef5ff";
-      ctx.font = "700 36px Trebuchet MS, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("MATH SPRINT // G0376", WIDTH / 2, HEIGHT / 2);
-      ctx.font = "16px Trebuchet MS, sans-serif";
-      ctx.fillStyle = "#93a8c7";
-      ctx.fillText(`SYSTEM ${state} · BUILDING TRAINING COURSE`, WIDTH / 2, HEIGHT / 2 + 34);
+      drawBackdrop(previousTime);
+      roundedRect(188, 120, 584, 300, 20, "#101b2dee", "#304361");
+      drawText("MATH SPRINT", WIDTH / 2, 185, 44, "#f3f7ff", 800);
+      drawText("// G0376", WIDTH / 2, 222, 15, "#58e5ed", 700);
+      drawText("RUN FAST. THINK FASTER.", WIDTH / 2, 274, 16, "#9db1ce", 600);
+      const promptAlpha = 0.6 + Math.sin(menuPulse * 4) * 0.25;
+      ctx.globalAlpha = promptAlpha;
+      drawText("PRESS ENTER OR SPACE TO START", WIDTH / 2, 344, 17, "#ffe17b", 700);
+      ctx.globalAlpha = 1;
+      drawText("MOVE  ← → / A D     JUMP  ↑ / W / SPACE", WIDTH / 2, 386, 13, "#7f96b7", 500);
     }
 
     function frame(timestamp) {
