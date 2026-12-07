@@ -175,6 +175,9 @@
     let score = 0;
     let solved = 0;
     let streak = 0;
+    let attempts = 0;
+    let mistakes = 0;
+    let speedBoost = 0;
     let equation = null;
     let orbs = [];
     let blockers = [];
@@ -330,6 +333,7 @@
       player.invulnerable = 0;
       player.grounded = false;
       elapsed = 0;
+      speedBoost = 0;
       blockers = (definition.blockerRoutes || []).map((route, index) =>
         new MovingBlocker([route[0], route[1], route[2]], 58 + index * 9)
       );
@@ -342,6 +346,8 @@
 
     function startGame(index = 0) {
       score = 0;
+      attempts = 0;
+      mistakes = 0;
       loadLevel(index, false);
     }
 
@@ -423,12 +429,36 @@
 
     function spawnEquation() {
       equation = generateEquation(levelIndex + 1);
-      const candidates = platforms.filter((platform) => platform.y < HEIGHT - 30 && platform.active);
-      const orderedPlatforms = candidates.slice().sort(() => Math.random() - 0.5);
+      const candidates = platforms.filter((platform) =>
+        platform.y < HEIGHT - 30 && platform.active && platform.w > 54
+      );
+      const orderedPlatforms = candidates.slice();
+      for (let i = orderedPlatforms.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [orderedPlatforms[i], orderedPlatforms[j]] = [orderedPlatforms[j], orderedPlatforms[i]];
+      }
+      const assignedPlatforms = new Set();
       orbs = equation.choices.map((value, index) => {
-        const platform = orderedPlatforms[index % orderedPlatforms.length];
-        let x = platform.x + 22 + Math.random() * Math.max(4, platform.w - 48);
-        if (Math.abs(x - player.x) < 70) x = Math.min(platform.x + platform.w - 18, x + 80);
+        let platform = orderedPlatforms.find((candidate) => !assignedPlatforms.has(candidate)) ||
+          orderedPlatforms[index % orderedPlatforms.length];
+        let low = platform.x + 18;
+        let high = platform.x + platform.w - 18;
+        let x = low + Math.random() * Math.max(0, high - low);
+        assignedPlatforms.add(platform);
+        if (levelIndex > 0 && Math.abs(x - (player.x + player.w / 2)) < 90) {
+          const other = orderedPlatforms.find((candidate) =>
+            !assignedPlatforms.has(candidate) && Math.abs(candidate.x + candidate.w / 2 - player.x) > 100
+          );
+          if (other) {
+            platform = other;
+            assignedPlatforms.add(other);
+            low = platform.x + 18;
+            high = platform.x + platform.w - 18;
+            x = other.x + other.w / 2;
+          } else {
+            x = x < platform.x + platform.w / 2 ? high : low;
+          }
+        }
         return { x, y: platform.y - 27, r: 13, value, active: true, wrong: false, pulse: index };
       });
     }
@@ -441,18 +471,22 @@
     function collectOrb(orb) {
       if (!orb.active || orb.disabled || !equation) return;
       orb.active = false;
+      attempts += 1;
       if (orb.value === equation.answer) {
         playSound("correct");
         solved += 1;
         streak += 1;
         const multiplier = streak >= 3 ? 3 : streak >= 2 ? 2 : 1;
+        if (streak === 3) speedBoost = 5;
         score += 100 * multiplier;
         effects.push({ x: orb.x, y: orb.y, text: `+${100 * multiplier}`, color: "#91ffce", life: 1 });
         burstParticles(orb.x, orb.y, "#78f7d0", 18);
         if (streak >= 2) effects.push({ x: orb.x, y: orb.y - 20, text: `STREAK x${multiplier}!`, color: "#ffe17b", life: 1.1 });
         if (solved < levelDefinitions[levelIndex].solvedTarget) spawnEquation();
       } else {
+        mistakes += 1;
         streak = 0;
+        speedBoost = 0;
         orb.active = true;
         orb.disabled = true;
         orb.wrong = true;
@@ -483,7 +517,7 @@
       }
     }
 
-    function checkOrbCollisions() {
+    function checkOrbCollisions(dt) {
       for (const orb of orbs) {
         const dx = player.x + player.w / 2 - orb.x;
         const dy = player.y + player.h / 2 - orb.y;
@@ -494,7 +528,7 @@
       }
       for (const orb of orbs) {
         if (orb.wrongTime > 0) {
-          orb.wrongTime -= 1 / 120;
+          orb.wrongTime -= dt;
           if (orb.wrongTime <= 0) orb.active = false;
         }
       }
@@ -635,7 +669,7 @@
       const right = keys.has("ArrowRight") || keys.has("KeyD");
       const jumpPressed = pressedKeys.has("ArrowUp") || pressedKeys.has("KeyW") || pressedKeys.has("Space");
       const acceleration = 1750;
-      const maxSpeed = 250;
+      const maxSpeed = speedBoost > 0 ? 335 : 250;
       player.coyote = Math.max(0, player.coyote - dt);
       player.jumpBuffer = jumpPressed ? 0.12 : Math.max(0, player.jumpBuffer - dt);
       if (left !== right) {
@@ -803,10 +837,31 @@
         return;
       }
       updatePlayer(dt);
+      elapsed += dt;
+      speedBoost = Math.max(0, speedBoost - dt);
+      if (speedBoost > 0) {
+        player.trail += dt;
+        if (player.trail >= 0.06) {
+          player.trail = 0;
+          particles.push({
+            x: player.x + player.w / 2 - player.facing * 12,
+            y: player.y + player.h * 0.7,
+            vx: -player.facing * 34,
+            vy: 12,
+            life: 0.28,
+            color: "#ffe17b",
+            size: 4
+          });
+        }
+      }
       player.invulnerable = Math.max(0, player.invulnerable - dt);
       blockers.forEach((blocker) => blocker.update(dt));
       checkHazardCollisions();
-      checkOrbCollisions();
+      checkOrbCollisions(dt);
+      if (levelDefinitions[levelIndex].timer && elapsed >= levelDefinitions[levelIndex].timer) {
+        state = State.GAME_OVER;
+        recordHighScore();
+      }
       screenShake = Math.max(0, screenShake - dt);
       redFlash = Math.max(0, redFlash - dt);
       particles = particles.filter((particle) => {
@@ -847,6 +902,13 @@
           ctx.fillRect(particle.x, particle.y, particle.size, particle.size);
         }
         ctx.globalAlpha = 1;
+        if (speedBoost > 0) {
+          ctx.globalAlpha = 0.24 + Math.sin(elapsed * 22) * 0.08;
+          ctx.shadowColor = "#ffe17b";
+          ctx.shadowBlur = 24;
+          roundedRect(player.x - 7, player.y - 4, player.w + 14, player.h + 8, 12, "#ffd65c");
+          ctx.globalAlpha = 1;
+        }
         drawPlayer();
         for (const effect of effects) {
           ctx.globalAlpha = Math.min(1, effect.life * 2);
@@ -875,6 +937,7 @@
       drawText(`SCORE ${String(score).padStart(6, "0")}`, 28, 54, 15, "#f1f5ff", 700, "left");
       drawText(equation ? equation.text : "GET READY!", WIDTH / 2, 29, 25, "#fff1b1", 800);
       drawText(`STREAK x${Math.max(1, Math.min(3, streak))}`, WIDTH / 2, 58, 12, "#90a8cb", 700);
+      if (speedBoost > 0) drawText(`BOOST ${speedBoost.toFixed(1)}s`, WIDTH / 2 + 132, 58, 10, "#ffe17b", 700);
       drawText(`SHIELDS ${"♥".repeat(player.lives)}`, 28, 75, 11, "#ff9ba5", 700, "left");
       const target = levelDefinitions[levelIndex].solvedTarget;
       drawText("SOLVED", 922, 23, 11, "#8da2c1", 700, "right");
