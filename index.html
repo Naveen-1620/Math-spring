@@ -108,7 +108,7 @@
         ],
         solvedTarget: 8, timer: 35, blockers: 3,
         blockerRoutes: [[300, 380, 405, 380], [552, 274, 660, 274], [752, 168, 834, 168]],
-        gates: [294, 426, 650]
+        gates: [[540, 220, 120], [680, 200, 120], [792, 124, 126]]
       }
     ];
 
@@ -186,6 +186,8 @@
     let orbs = [];
     let blockers = [];
     let bouncePads = [];
+    let laserGates = [];
+    let energyBolts = [];
     let effects = [];
     let particles = [];
     let screenShake = 0;
@@ -349,6 +351,8 @@
       bouncePads = (definition.bouncePads || []).map(([x, y]) => ({
         x: x - 17, y, w: 34, h: 10, cooldown: 0, phase: 0
       }));
+      laserGates = (definition.gates || []).map(([x, y, h]) => ({ x, y, w: 8, h, active: true }));
+      energyBolts = [];
       effects = [];
       particles = [];
       orbs = [];
@@ -448,6 +452,13 @@
       const candidates = platforms.filter((platform) =>
         platform.y < HEIGHT - 30 && platform.active && platform.w > 54
       );
+      if (levelIndex === 3) {
+        const nextGate = laserGates.find((gate) => gate.active);
+        if (nextGate) {
+          const reachable = candidates.filter((platform) => platform.x < nextGate.x);
+          if (reachable.length) candidates.splice(0, candidates.length, ...reachable);
+        }
+      }
       const orderedPlatforms = candidates.slice();
       for (let i = orderedPlatforms.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -459,6 +470,10 @@
           orderedPlatforms[index % orderedPlatforms.length];
         let low = platform.x + 18;
         let high = platform.x + platform.w - 18;
+        if (levelIndex === 3) {
+          const nextGate = laserGates.find((gate) => gate.active);
+          if (nextGate) high = Math.min(high, nextGate.x - 24);
+        }
         let x = low + Math.random() * Math.max(0, high - low);
         assignedPlatforms.add(platform);
         if (levelIndex > 0 && Math.abs(x - (player.x + player.w / 2)) < 90) {
@@ -490,6 +505,7 @@
       attempts += 1;
       if (orb.value === equation.answer) {
         playSound("correct");
+        if (levelIndex === 3) fireEnergyBolt();
         solved += 1;
         streak += 1;
         const multiplier = streak >= 3 ? 3 : streak >= 2 ? 2 : 1;
@@ -568,6 +584,61 @@
           if (player.lives <= 0) state = State.GAME_OVER;
           break;
         }
+      }
+    }
+
+    function fireEnergyBolt() {
+      const gate = laserGates.find((candidate) => candidate.active);
+      if (!gate) return;
+      const fromX = player.x + player.w / 2;
+      const fromY = player.y + player.h / 2;
+      const toX = gate.x + gate.w / 2;
+      const toY = gate.y + gate.h / 2;
+      energyBolts.push({
+        fromX, fromY, toX, toY, x: fromX, y: fromY,
+        duration: Math.max(0.18, Math.hypot(toX - fromX, toY - fromY) / 620),
+        progress: 0, gate
+      });
+    }
+
+    function updateEnergyBolts(dt) {
+      energyBolts = energyBolts.filter((bolt) => {
+        bolt.progress += dt / bolt.duration;
+        const amount = Math.min(1, bolt.progress);
+        bolt.x = bolt.fromX + (bolt.toX - bolt.fromX) * amount;
+        bolt.y = bolt.fromY + (bolt.toY - bolt.fromY) * amount;
+        if (amount < 1) return true;
+        if (bolt.gate.active) {
+          bolt.gate.active = false;
+          playSound("correct");
+          burstParticles(bolt.toX, bolt.toY, "#7cf3ff", 24);
+        }
+        return false;
+      });
+    }
+
+    function drawLaserGates() {
+      for (const gate of laserGates) {
+        if (!gate.active) continue;
+        ctx.save();
+        ctx.shadowColor = "#ff5570";
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = "#ff5b73";
+        ctx.fillRect(gate.x, gate.y, gate.w, gate.h);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#ffd1d5";
+        ctx.fillRect(gate.x + 3, gate.y, 2, gate.h);
+        ctx.restore();
+      }
+      for (const bolt of energyBolts) {
+        ctx.save();
+        ctx.shadowColor = "#69f4ff";
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = "#bcfbff";
+        ctx.beginPath();
+        ctx.arc(bolt.x, bolt.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
     }
 
@@ -788,6 +859,18 @@
           player.vx = 0;
         }
       }
+      for (const gate of laserGates) {
+        if (!gate.active) continue;
+        const overlapsY = player.y + player.h > gate.y && player.y < gate.y + gate.h;
+        if (!overlapsY) continue;
+        if (player.vx > 0 && oldX + player.w <= gate.x && nextX + player.w > gate.x) {
+          player.x = gate.x - player.w;
+          player.vx = 0;
+        } else if (player.vx < 0 && oldX >= gate.x + gate.w && nextX < gate.x + gate.w) {
+          player.x = gate.x + gate.w;
+          player.vx = 0;
+        }
+      }
       if (player.vx !== 0) player.x = nextX;
       player.x = Math.max(0, Math.min(WIDTH - player.w, player.x));
       if (player.y < 86) {
@@ -979,6 +1062,7 @@
       }
       player.invulnerable = Math.max(0, player.invulnerable - dt);
       blockers.forEach((blocker) => blocker.update(dt));
+      updateEnergyBolts(dt);
       checkHazardCollisions();
       checkPlasmaTide();
       checkBouncePads(dt);
@@ -1020,6 +1104,7 @@
         drawPlatforms();
         drawPlasmaTide();
         drawPortal();
+        drawLaserGates();
         blockers.forEach((blocker) => blocker.draw());
         drawBouncePads();
         drawOrbs();
