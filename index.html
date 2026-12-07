@@ -119,6 +119,8 @@
     const keys = new Set();
     const pressedKeys = new Set();
     let levelIndex = 0;
+    let selectedLevel = 0;
+    let practiceAnyLevel = false;
     let platforms = [];
     let score = 0;
     let solved = 0;
@@ -478,6 +480,8 @@
         ctx.globalAlpha = 1;
         drawText("MOVE  ← → / A D     JUMP  ↑ / W / SPACE", WIDTH / 2, 331, 13, "#7f96b7", 500);
         drawText(`BEST SCORE ${String(saveData.highScore).padStart(6, "0")}   BEST RANK ${saveData.bestRank}`, WIDTH / 2, 375, 12, "#8fa4c4", 700);
+        const mode = practiceAnyLevel ? "PRACTICE ANY LEVEL" : `COURSE SELECT  ${selectedLevel + 1} / ${saveData.unlockedLevel}`;
+        drawText(`${mode}   ← → SELECT   P TOGGLE PRACTICE`, WIDTH / 2, 407, 11, "#8fa4c4", 600);
       } else if (state === State.LEVEL_CLEAR) {
         drawText("COURSE CLEAR!", WIDTH / 2, 166, 38, "#a7ffd6", 800);
         drawText(`LEVEL ${levelIndex + 1} COMPLETE`, WIDTH / 2, 225, 17, "#dce8f8", 700);
@@ -506,7 +510,20 @@
         event.preventDefault();
       }
       if (state === State.MENU && (event.code === "Enter" || event.code === "Space")) {
-        startGame();
+        startGame(selectedLevel);
+      }
+      if (state === State.MENU && ["ArrowLeft", "ArrowRight", "KeyA", "KeyD"].includes(event.code)) {
+        const direction = event.code === "ArrowLeft" || event.code === "KeyA" ? -1 : 1;
+        const maximum = practiceAnyLevel ? levelDefinitions.length : saveData.unlockedLevel;
+        selectedLevel = (selectedLevel + direction + maximum) % maximum;
+      }
+      if (state === State.MENU && event.code === "KeyP") {
+        practiceAnyLevel = !practiceAnyLevel;
+        if (!practiceAnyLevel && selectedLevel >= saveData.unlockedLevel) selectedLevel = saveData.unlockedLevel - 1;
+      }
+      if (state === State.MENU && /^Digit[1-4]$/.test(event.code)) {
+        const choice = Number(event.code.slice(-1)) - 1;
+        if (practiceAnyLevel || choice < saveData.unlockedLevel) selectedLevel = choice;
       }
       if (state === State.LEVEL_CLEAR && (event.code === "Enter" || event.code === "Space")) {
         loadLevel(levelIndex + 1);
