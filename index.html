@@ -207,11 +207,89 @@
       effects = [];
       orbs = [];
       state = State.PLAYING;
+      spawnEquation();
     }
 
     function startGame(index = 0) {
       score = 0;
       loadLevel(index, false);
+    }
+
+    function generateEquation(level) {
+      let text;
+      let answer;
+      if (level <= 1) {
+        const a = Math.floor(Math.random() * 19) + 1;
+        const b = Math.floor(Math.random() * 19) + 1;
+        const add = Math.random() < 0.55 || a < b;
+        text = add ? `${a} + ${b} = ?` : `${Math.max(a, b)} − ${Math.min(a, b)} = ?`;
+        answer = add ? a + b : Math.max(a, b) - Math.min(a, b);
+      } else if (level === 2) {
+        if (Math.random() < 0.5) {
+          const a = Math.floor(Math.random() * 9) + 2;
+          const b = Math.floor(Math.random() * 9) + 2;
+          text = `${a} × ${b} = ?`;
+          answer = a * b;
+        } else {
+          const divisor = Math.floor(Math.random() * 9) + 2;
+          const quotient = Math.floor(Math.random() * 9) + 2;
+          text = `${divisor * quotient} ÷ ${divisor} = ?`;
+          answer = quotient;
+        }
+      } else if (level === 3) {
+        const a = Math.floor(Math.random() * 8) + 2;
+        const b = Math.floor(Math.random() * 8) + 2;
+        const c = Math.floor(Math.random() * 9) + 1;
+        if (Math.random() < 0.5) {
+          text = `(${a} × ${b}) + ${c} = ?`;
+          answer = a * b + c;
+        } else {
+          const factor = Math.floor(Math.random() * 7) + 2;
+          const multiplier = Math.floor(Math.random() * 4) + 1;
+          const total = factor * multiplier + Math.floor(Math.random() * 24) + 4;
+          text = `${total} − (${factor} × ${multiplier}) = ?`;
+          answer = total - factor * multiplier;
+        }
+      } else {
+        const factor = Math.floor(Math.random() * 8) + 3;
+        const product = factor * (Math.floor(Math.random() * 9) + 3);
+        const subtrahend = Math.floor(Math.random() * 25) + 8;
+        if (Math.random() < 0.5) {
+          text = `? × ${factor} = ${product}`;
+          answer = product / factor;
+        } else {
+          text = `${subtrahend + product} − ? = ${subtrahend}`;
+          answer = product;
+        }
+      }
+
+      const distractors = new Set();
+      const offsets = [1, -1, 2, -2, 3, -3, 5, -5];
+      while (distractors.size < 3) {
+        const candidate = answer + offsets[Math.floor(Math.random() * offsets.length)];
+        if (candidate >= 0 && candidate !== answer) distractors.add(candidate);
+      }
+      if (level === 3 && ![answer, ...distractors].some((value) => value % 2 !== answer % 2)) {
+        distractors.add(answer + (answer % 2 === 0 ? 1 : 2));
+      }
+      const choices = [answer, ...distractors].slice(0, 4);
+      for (let i = choices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [choices[i], choices[j]] = [choices[j], choices[i]];
+      }
+      return { text, answer, choices };
+    }
+
+    function spawnEquation() {
+      equation = generateEquation(levelIndex + 1);
+      const candidates = platforms.filter((platform) => platform.y < HEIGHT - 30 && platform.active);
+      const orderedPlatforms = candidates.slice().sort(() => Math.random() - 0.5);
+      orbs = equation.choices.map((value, index) => {
+        const platform = orderedPlatforms[index % orderedPlatforms.length];
+        let x = platform.x + 22 + Math.random() * Math.max(4, platform.w - 48);
+        if (Math.abs(x - player.x) < 70) x = Math.min(platform.x + platform.w - 18, x + 80);
+        return { x, y: platform.y - 27, r: 13, value, active: true, wrong: false, pulse: index };
+      });
     }
 
     window.addEventListener("keydown", (event) => {
@@ -299,6 +377,28 @@
       }
     }
 
+    function drawOrbs() {
+      for (const orb of orbs) {
+        if (!orb.active) continue;
+        const pulse = 1 + Math.sin(elapsed * 5 + orb.pulse) * 0.08;
+        ctx.save();
+        ctx.translate(orb.x, orb.y);
+        ctx.scale(pulse, pulse);
+        ctx.shadowColor = orb.wrong ? "#ff596d" : "#ffd66b";
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(0, 0, orb.r, 0, Math.PI * 2);
+        ctx.fillStyle = orb.wrong ? "#923b53" : "#ffda75";
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = orb.wrong ? "#ff8792" : "#fff3bd";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        drawText(String(orb.value), 0, 1, 11, "#27202a", 800);
+        ctx.restore();
+      }
+    }
+
     function drawPlayer() {
       const stretchY = player.squash;
       ctx.save();
@@ -332,6 +432,7 @@
       if (state === State.PLAYING) {
         drawHud();
         drawPlatforms();
+        drawOrbs();
         drawPlayer();
         return;
       }
