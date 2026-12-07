@@ -205,7 +205,8 @@
         unlockedLevel: Number.isFinite(saved.unlockedLevel) ? Math.max(1, Math.min(4, saved.unlockedLevel)) : 1,
         bestRank: ["S", "A", "B", "C"].includes(saved.bestRank) ? saved.bestRank : "—"
       };
-      saveData.highScore = Math.max(saveData.highScore, Number(localStorage.getItem("mathSprintHighScore")) || 0);
+      const legacyScore = Number(localStorage.getItem("mathSprintHighScore"));
+      if (Number.isFinite(legacyScore)) saveData.highScore = Math.max(saveData.highScore, Math.max(0, legacyScore));
     } catch (error) {
       console.warn("Game progress could not be loaded.", error);
     }
@@ -487,7 +488,11 @@
             assignedPlatforms.add(other);
             low = platform.x + 18;
             high = platform.x + platform.w - 18;
-            x = other.x + other.w / 2;
+            if (levelIndex === 3) {
+              const nextGate = laserGates.find((gate) => gate.active);
+              if (nextGate) high = Math.min(high, nextGate.x - 24);
+            }
+            x = Math.max(low, Math.min(high, other.x + other.w / 2));
           } else {
             x = x < platform.x + platform.w / 2 ? high : low;
           }
@@ -517,6 +522,7 @@
         burstParticles(orb.x, orb.y, "#78f7d0", 18);
         if (streak >= 2) effects.push({ x: orb.x, y: orb.y - 20, text: `STREAK x${multiplier}!`, color: "#ffe17b", life: 1.1 });
         if (solved < levelDefinitions[levelIndex].solvedTarget) spawnEquation();
+        else orbs = [];
       } else {
         mistakes += 1;
         streak = 0;
@@ -583,7 +589,10 @@
           redFlash = 0.18;
           burstParticles(player.x + player.w / 2, player.y + player.h / 2, "#ff6378", 14);
           effects.push({ x: player.x + player.w / 2, y: player.y, text: "-1 SHIELD", color: "#ff8992", life: 0.9 });
-          if (player.lives <= 0) state = State.GAME_OVER;
+          if (player.lives <= 0) {
+            state = State.GAME_OVER;
+            recordHighScore();
+          }
           break;
         }
       }
@@ -656,7 +665,10 @@
       redFlash = 0.18;
       burstParticles(player.x + player.w / 2, plasmaTideY, "#ff6d9d", 18);
       effects.push({ x: player.x + player.w / 2, y: plasmaTideY, text: "-1 SHIELD", color: "#ff8992", life: 0.9 });
-      if (player.lives <= 0) state = State.GAME_OVER;
+      if (player.lives <= 0) {
+        state = State.GAME_OVER;
+        recordHighScore();
+      }
     }
 
     function drawPlasmaTide() {
@@ -711,7 +723,9 @@
 
     function finishLevel() {
       playSound("clear");
-      saveData.unlockedLevel = Math.max(saveData.unlockedLevel, Math.min(4, levelIndex + 2));
+      if (levelIndex + 1 >= saveData.unlockedLevel && levelIndex < 3) {
+        saveData.unlockedLevel = Math.min(4, levelIndex + 2);
+      }
       const duration = levelDefinitions[levelIndex].timer;
       if (duration) remainingTimeTotal += Math.max(0, duration - elapsed);
       saveProgress();
@@ -773,6 +787,7 @@
         drawText("PRESS ENTER OR SPACE TO START", WIDTH / 2, 293, 17, "#ffe17b", 700);
         ctx.globalAlpha = 1;
         drawText("MOVE  ← → / A D     JUMP  ↑ / W / SPACE", WIDTH / 2, 331, 13, "#7f96b7", 500);
+        drawText("P / ESC PAUSE     P PRACTICE MODE", WIDTH / 2, 425, 10, "#7188a7", 500);
         drawText(`BEST SCORE ${String(saveData.highScore).padStart(6, "0")}   BEST RANK ${saveData.bestRank}`, WIDTH / 2, 375, 12, "#8fa4c4", 700);
         const mode = practiceAnyLevel ? "PRACTICE ANY LEVEL" : `COURSE SELECT  ${selectedLevel + 1} / ${saveData.unlockedLevel}`;
         drawText(`${mode}   ← → SELECT   P TOGGLE PRACTICE`, WIDTH / 2, 407, 11, "#8fa4c4", 600);
@@ -1091,11 +1106,17 @@
       updateEnergyBolts(dt);
       checkHazardCollisions();
       checkPlasmaTide();
+      if (state !== State.PLAYING) {
+        pressedKeys.clear();
+        return;
+      }
       checkBouncePads(dt);
       checkOrbCollisions(dt);
       if (levelDefinitions[levelIndex].timer && elapsed >= levelDefinitions[levelIndex].timer) {
         state = State.GAME_OVER;
         recordHighScore();
+        pressedKeys.clear();
+        return;
       }
       screenShake = Math.max(0, screenShake - dt);
       redFlash = Math.max(0, redFlash - dt);
@@ -1183,6 +1204,12 @@
       if (levelDefinitions[levelIndex].timer) {
         const remaining = Math.max(0, levelDefinitions[levelIndex].timer - elapsed);
         drawText(`TIME ${remaining.toFixed(1)}s`, 480, 75, 10, remaining < 10 ? "#ff757f" : "#b8c5d9", 700);
+      }
+      if (levelIndex === 2) {
+        const parityLabel = parityWarning > 0 ? "PARITY SHIFT..." : `${paritySolid || "EVEN"} PLATFORMS`;
+        drawText(parityLabel, 922, 75, 10, "#70e9f2", 700, "right");
+      } else if (levelIndex === 3) {
+        drawText(`TIDE ${Math.max(0, HEIGHT - plasmaTideY).toFixed(0)}px`, 922, 75, 10, "#ff9ab3", 700, "right");
       }
     }
 
