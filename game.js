@@ -447,6 +447,29 @@ function updateHorizontalMovement(deltaTime) {
   }
 }
 
+function resolvePlatformLanding(previousBottom) {
+  if (player.velocityY < 0) return;
+
+  const hitbox = getPlayerHitbox();
+  const currentBottom = hitbox.y + hitbox.height;
+  let landingPlatform = null;
+
+  platforms.forEach((platform) => {
+    const crossedTop = previousBottom <= platform.y && currentBottom >= platform.y;
+    const overlapsPlatform = hitbox.x + hitbox.width > platform.x &&
+      hitbox.x < platform.x + platform.width;
+    if (crossedTop && overlapsPlatform &&
+      (!landingPlatform || platform.y < landingPlatform.y)) {
+      landingPlatform = platform;
+    }
+  });
+
+  if (!landingPlatform) return;
+  player.y = landingPlatform.y - player.hitbox.offsetY - player.hitbox.height;
+  player.velocityY = 0;
+  player.grounded = true;
+}
+
 function updatePlayer(deltaTime) {
   updateHorizontalMovement(deltaTime);
 
@@ -457,20 +480,7 @@ function updatePlayer(deltaTime) {
   );
   player.y += player.velocityY * deltaTime;
   player.grounded = false;
-
-  platforms.forEach((platform) => {
-    const hitbox = getPlayerHitbox();
-    const crossedPlatform = previousBottom <= platform.y &&
-      hitbox.y + hitbox.height >= platform.y;
-    const overlapsPlatform = hitbox.x + hitbox.width > platform.x &&
-      hitbox.x < platform.x + platform.width;
-
-    if (player.velocityY >= 0 && crossedPlatform && overlapsPlatform) {
-      player.y = platform.y - player.hitbox.offsetY - player.hitbox.height;
-      player.velocityY = 0;
-      player.grounded = true;
-    }
-  });
+  resolvePlatformLanding(previousBottom);
 
   if (player.y > GAME_HEIGHT) {
     resetPlayer();
