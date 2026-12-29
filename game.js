@@ -7,11 +7,12 @@ const messageElement = document.querySelector("#game-message");
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
 const WORLD_WIDTH = 3400;
-const GRAVITY = 0.55;
+const GRAVITY = 1980;
+const JUMP_VELOCITY = -720;
+const MAX_FALL_SPEED = 1200;
 const MAX_MOVE_SPEED = 260;
 const MOVE_ACCELERATION = 1800;
 const MOVE_FRICTION = 2200;
-const JUMP_SPEED = -12;
 const MAX_DELTA_TIME = 0.05;
 const CAMERA_FOLLOW_SPEED = 6;
 const CAMERA_FOCUS_X = GAME_WIDTH * 0.4;
@@ -447,12 +448,14 @@ function updateHorizontalMovement(deltaTime) {
 }
 
 function updatePlayer(deltaTime) {
-  const frameScale = deltaTime * 60;
   updateHorizontalMovement(deltaTime);
 
   const previousBottom = getPlayerHitbox().y + player.hitbox.height;
-  player.velocityY += GRAVITY * frameScale;
-  player.y += player.velocityY * frameScale;
+  player.velocityY = Math.min(
+    MAX_FALL_SPEED,
+    player.velocityY + GRAVITY * deltaTime
+  );
+  player.y += player.velocityY * deltaTime;
   player.grounded = false;
 
   platforms.forEach((platform) => {
@@ -549,7 +552,7 @@ function handleKeyDown(event) {
 
   keys.add(key);
   if ((event.key === " " || event.key === "ArrowUp") && player.grounded) {
-    player.velocityY = JUMP_SPEED;
+    player.velocityY = JUMP_VELOCITY;
     player.grounded = false;
   }
 }
