@@ -407,6 +407,234 @@ kbd {
   color: #31916b;
 }
 
+.instructions-button,
+.back-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid #cfe3d3;
+  border-radius: 12px;
+  background: #fff;
+  color: #426d61;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.instructions-button:hover,
+.back-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 rgba(53, 89, 73, 0.13);
+}
+
+.instructions-button:focus-visible,
+.back-button:focus-visible {
+  outline: 3px solid #f1bd4c;
+  outline-offset: 3px;
+}
+
+.instructions-screen[hidden] {
+  display: none;
+}
+
+.instructions-screen {
+  display: grid;
+  width: min(100%, 960px);
+  align-content: start;
+  gap: 18px;
+  margin: 0 auto;
+  padding: clamp(18px, 3.5vw, 32px);
+  border: 5px solid #fff;
+  border-radius: 25px;
+  background:
+    radial-gradient(ellipse at 95% 0, rgba(255, 220, 123, 0.34), transparent 16rem),
+    linear-gradient(145deg, #fffdf5, #f8fff8);
+  box-shadow: 0 8px 0 #d2e3ca, 0 20px 50px rgba(66, 105, 78, 0.14);
+}
+
+.game-shell.instructions-open {
+  justify-content: flex-start;
+}
+
+.game-shell.instructions-open > :not(.instructions-screen) {
+  display: none;
+}
+
+.instructions-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.instructions-header h2 {
+  margin: 3px 0 0;
+  color: #28485b;
+  font-size: clamp(1.7rem, 4vw, 2.4rem);
+  letter-spacing: -0.045em;
+}
+
+.back-button {
+  border-color: #b7dfc5;
+  background: #e8f8ed;
+}
+
+.back-button span {
+  font-size: 1.15rem;
+}
+
+.instructions-intro {
+  max-width: 62ch;
+  margin: -5px 0 0;
+  color: #617c78;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.instructions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.instruction-card {
+  min-width: 0;
+  padding: clamp(15px, 2vw, 20px);
+  border: 1px solid #dcebdc;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 0 rgba(99, 145, 112, 0.1);
+}
+
+.controls-card {
+  border-color: #bfe3f0;
+  background: #f3fbff;
+}
+
+.answer-card {
+  border-color: #f0dfab;
+  background: #fffaf0;
+}
+
+.collectible-card {
+  border-color: #f2d89e;
+  background: #fffdf4;
+}
+
+.platform-card {
+  border-color: #c8e6c6;
+  background: #f5fcf1;
+}
+
+.level-card {
+  border-color: #d7d0f0;
+  background: #f9f7ff;
+}
+
+.instruction-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.instruction-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 12px;
+  background: #dff3fb;
+  color: #36809a;
+  font-size: 1.35rem;
+  font-weight: 900;
+}
+
+.answer-icon {
+  background: #fff0bc;
+  color: #b77916;
+}
+
+.collectible-icon {
+  background: #fff1bd;
+  color: #d99518;
+}
+
+.platform-icon {
+  background: #e0f3d9;
+  color: #478655;
+}
+
+.level-icon {
+  background: #e9e3ff;
+  color: #7763b2;
+}
+
+.instruction-card h3 {
+  margin: 0;
+  color: #365264;
+  font-size: 1.1rem;
+}
+
+.instruction-card p {
+  margin: 0;
+  color: #5c7375;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.instruction-card .instruction-detail {
+  margin-top: 9px;
+  color: #438269;
+  font-weight: 700;
+}
+
+.keyboard-illustration {
+  display: grid;
+  gap: 9px;
+  margin-top: 13px;
+  padding: 12px;
+  border: 1px solid #d6edf5;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.key-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.key-row kbd {
+  min-width: 30px;
+  padding: 5px 7px;
+  border-color: #c7dce5;
+  border-bottom-width: 3px;
+  background: #f5fbff;
+  color: #38677b;
+  font-size: 0.8rem;
+}
+
+.key-row .wide-key {
+  min-width: 66px;
+}
+
+.key-row span {
+  color: #849a9b;
+  font-size: 0.75rem;
+}
+
+.key-row strong {
+  margin-left: auto;
+  color: #50816e;
+  font-size: 0.8rem;
+}
+
 @media (max-width: 560px) {
   body {
     padding-right: 12px;
@@ -480,6 +708,29 @@ kbd {
 
   .tip {
     text-align: center;
+  }
+
+  .instructions-screen {
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .instructions-header {
+    align-items: flex-start;
+    flex-direction: column-reverse;
+    gap: 10px;
+  }
+
+  .instructions-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .instructions-intro {
+    font-size: 0.9rem;
+  }
+
+  .key-row {
+    gap: 5px;
   }
 }
 
