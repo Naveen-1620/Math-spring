@@ -15,7 +15,7 @@ Solve the equation by guiding Math Sprite to the matching number.
 
 ## Game loop
 
-The game sets the canvas to its logical 960 × 540 resolution during initialization. A `requestAnimationFrame` loop calculates a clamped delta time, calls `update(deltaTime)` for game state and movement, then calls `render()` to draw the scene. The camera follows Math Sprite through a wider level while clouds, mountains, and trees move at different parallax speeds. Keeping updates separate from rendering makes new gameplay systems easier to add.
+The game sets the canvas to its logical 960 × 540 resolution during initialization. A `requestAnimationFrame` loop calculates a clamped delta time, calls `update(deltaTime)` for game state and movement, then calls `render()` to draw the scene. The camera smoothly follows Math Sprite through a wider level, stays inside the world bounds, and draws only nearby platforms. Clouds, mountains, and trees move at different parallax speeds. Keeping updates separate from rendering makes new gameplay systems easier to add.
 
 ## Project files
 

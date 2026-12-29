@@ -11,6 +11,9 @@ const GRAVITY = 0.55;
 const MOVE_SPEED = 4.2;
 const JUMP_SPEED = -12;
 const MAX_DELTA_TIME = 0.05;
+const CAMERA_FOLLOW_SPEED = 6;
+const CAMERA_FOCUS_X = GAME_WIDTH * 0.4;
+const PLATFORM_CULL_MARGIN = 80;
 
 const keys = new Set();
 const platforms = [
@@ -187,6 +190,11 @@ function drawTree(x, groundY, scale) {
 
 function drawPlatforms() {
   platforms.forEach((platform) => {
+    const platformRight = platform.x + platform.width;
+    const viewLeft = camera.x - PLATFORM_CULL_MARGIN;
+    const viewRight = camera.x + GAME_WIDTH + PLATFORM_CULL_MARGIN;
+    if (platformRight < viewLeft || platform.x > viewRight) return;
+
     const grassHeight = 12;
     const soilTop = platform.y + grassHeight;
     context.fillStyle = "#a9693e";
@@ -344,10 +352,11 @@ function updatePlayer(deltaTime) {
 }
 
 function updateCamera(deltaTime) {
-  const maxCameraX = WORLD_WIDTH - GAME_WIDTH;
-  const targetX = Math.max(0, Math.min(maxCameraX, player.x - GAME_WIDTH * 0.4));
-  const followAmount = Math.min(1, deltaTime * 6);
+  const maxCameraX = Math.max(0, WORLD_WIDTH - GAME_WIDTH);
+  const targetX = Math.max(0, Math.min(maxCameraX, player.x - CAMERA_FOCUS_X));
+  const followAmount = 1 - Math.exp(-CAMERA_FOLLOW_SPEED * deltaTime);
   camera.x += (targetX - camera.x) * followAmount;
+  camera.x = Math.max(0, Math.min(maxCameraX, camera.x));
 }
 
 function setGameStatus(status, message) {
