@@ -1,6 +1,6 @@
 // G0376: Math Sprite - a small canvas platform game.
 const canvas = document.querySelector("#game-canvas");
-const context = canvas.getContext("2d");
+const context = canvas ? canvas.getContext("2d") : null;
 const scoreElement = document.querySelector("#score");
 const messageElement = document.querySelector("#game-message");
 
@@ -9,6 +9,7 @@ const GAME_HEIGHT = 540;
 const GRAVITY = 0.55;
 const MOVE_SPEED = 4.2;
 const JUMP_SPEED = -12;
+const MAX_DELTA_TIME = 0.05;
 
 const keys = new Set();
 const platforms = [
@@ -37,8 +38,12 @@ const answer = {
   collected: false
 };
 
-let score = 0;
-let lastFrameTime = 0;
+const gameState = {
+  status: "ready",
+  score: 0,
+  elapsedTime: 0,
+  previousTimestamp: null
+};
 
 function drawBackground() {
   const gradient = context.createLinearGradient(0, 0, 0, GAME_HEIGHT);
@@ -266,17 +271,18 @@ function overlaps(first, second) {
     first.y + first.height > second.y;
 }
 
-function updatePlayer() {
+function updatePlayer(deltaTime) {
+  const frameScale = deltaTime * 60;
   player.velocityX = 0;
   if (keys.has("ArrowLeft") || keys.has("a")) player.velocityX = -MOVE_SPEED;
   if (keys.has("ArrowRight") || keys.has("d")) player.velocityX = MOVE_SPEED;
 
-  player.x += player.velocityX;
+  player.x += player.velocityX * frameScale;
   player.x = Math.max(0, Math.min(GAME_WIDTH - player.width, player.x));
 
   const previousBottom = player.y + player.height;
-  player.velocityY += GRAVITY;
-  player.y += player.velocityY;
+  player.velocityY += GRAVITY * frameScale;
+  player.y += player.velocityY * frameScale;
   player.grounded = false;
 
   platforms.forEach((platform) => {
@@ -296,8 +302,13 @@ function updatePlayer() {
     player.x = 80;
     player.y = 420;
     player.velocityY = 0;
-    messageElement.textContent = "Try again — you can do it!";
+    setGameStatus("playing", "Try again — you can do it!");
   }
+}
+
+function setGameStatus(status, message) {
+  gameState.status = status;
+  messageElement.textContent = message;
 }
 
 function checkAnswerCollision() {
@@ -310,31 +321,42 @@ function checkAnswerCollision() {
 
   if (!answer.collected && overlaps(player, answerBox)) {
     answer.collected = true;
-    score += 1;
-    scoreElement.textContent = String(score);
-    messageElement.textContent = "Correct! Nice math!";
+    gameState.score += 1;
+    scoreElement.textContent = String(gameState.score);
+    setGameStatus("won", "Correct! Nice math!");
   }
 }
 
-function draw() {
+function update(deltaTime) {
+  if (gameState.status !== "playing") return;
+
+  gameState.elapsedTime += deltaTime;
+  updatePlayer(deltaTime);
+  checkAnswerCollision();
+}
+
+function render() {
   drawBackground();
   drawPlatforms();
   drawAnswer();
   drawPlayer();
 }
 
-function gameLoop(timestamp) {
-  // Keep the game speed steady on displays with different refresh rates.
-  const elapsed = Math.min((timestamp - lastFrameTime) / 16.67, 2);
-  lastFrameTime = timestamp;
-
-  if (elapsed > 0) {
-    const steps = Math.max(1, Math.round(elapsed));
-    for (let step = 0; step < steps; step += 1) updatePlayer();
-    checkAnswerCollision();
+function calculateDeltaTime(timestamp) {
+  if (gameState.previousTimestamp === null) {
+    gameState.previousTimestamp = timestamp;
+    return 0;
   }
 
-  draw();
+  const elapsedSeconds = (timestamp - gameState.previousTimestamp) / 1000;
+  gameState.previousTimestamp = timestamp;
+  return Math.min(Math.max(elapsedSeconds, 0), MAX_DELTA_TIME);
+}
+
+function gameLoop(timestamp) {
+  const deltaTime = calculateDeltaTime(timestamp);
+  update(deltaTime);
+  render();
   requestAnimationFrame(gameLoop);
 }
 
@@ -357,15 +379,19 @@ function handleKeyUp(event) {
 }
 
 function initializeGame() {
-  if (!context) {
-    messageElement.textContent = "Sorry, this browser cannot run the canvas game.";
+  if (!canvas || !context || !scoreElement || !messageElement) {
+    if (messageElement) {
+      messageElement.textContent = "Sorry, this browser cannot run the canvas game.";
+    }
     return;
   }
 
+  canvas.width = GAME_WIDTH;
+  canvas.height = GAME_HEIGHT;
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("keyup", handleKeyUp);
   window.addEventListener("blur", () => keys.clear());
-  draw();
+  setGameStatus("playing", "Collect the right number!");
   requestAnimationFrame(gameLoop);
 }
 

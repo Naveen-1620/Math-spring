@@ -13,6 +13,10 @@ Open `index.html` in a browser. No build step or external dependencies are requi
 
 Solve the equation by guiding Math Sprite to the matching number.
 
+## Game loop
+
+The game sets the canvas to its logical 960 × 540 resolution during initialization. A `requestAnimationFrame` loop calculates a clamped delta time, calls `update(deltaTime)` for game state and movement, then calls `render()` to draw the scene. Keeping updates separate from rendering makes new gameplay systems easier to add.
+
 ## Project files
 
 - `index.html` — Game page and interface
