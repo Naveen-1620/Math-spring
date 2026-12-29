@@ -30,8 +30,21 @@
           <span class="mission-icon" aria-hidden="true">✦</span>
           <div class="problem">
             <span class="hud-label">Your mission · find the answer</span>
-            <strong id="math-problem">3 + 4 = ?</strong>
+            <strong id="math-problem" aria-live="polite">Ready for a question</strong>
           </div>
+        </div>
+        <div class="question-controls">
+          <label class="difficulty-picker" for="difficulty-select">
+            <span>Difficulty</span>
+            <select id="difficulty-select">
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </label>
+          <button id="new-question-button" class="new-question-button" type="button">
+            New question
+          </button>
         </div>
         <p id="game-message" class="game-message" aria-live="polite">
           Collect the right number!
@@ -47,7 +60,7 @@
 
     <footer class="game-footer">
       <p class="controls"><kbd>←</kbd> <kbd>→</kbd> <span>move</span><span class="control-divider" aria-hidden="true"></span><kbd>Space</kbd> <span>jump</span></p>
-      <p class="tip"><span aria-hidden="true">☀</span> Land on <strong>7</strong> to solve the equation!</p>
+      <p class="tip"><span aria-hidden="true">☀</span> Find the orb with the matching answer!</p>
     </footer>
   </main>
 </body>

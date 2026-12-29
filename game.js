@@ -3,6 +3,9 @@ const canvas = document.querySelector("#game-canvas");
 const context = canvas ? canvas.getContext("2d") : null;
 const scoreElement = document.querySelector("#score");
 const messageElement = document.querySelector("#game-message");
+const questionElement = document.querySelector("#math-problem");
+const difficultySelect = document.querySelector("#difficulty-select");
+const newQuestionButton = document.querySelector("#new-question-button");
 
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
@@ -141,7 +144,7 @@ const answer = {
   x: 3185,
   y: 195,
   radius: 25,
-  value: 7,
+  value: 0,
   collected: false
 };
 
@@ -163,7 +166,7 @@ const gameState = {
   elapsedTime: 0,
   previousTimestamp: null,
   difficulty: "easy",
-  question: generateQuestion("easy")
+  question: null
 };
 
 function drawBackground() {
@@ -547,6 +550,23 @@ function resetPlayer() {
   player.animation.landingTimer = 0;
 }
 
+function startNewQuestion() {
+  const question = generateQuestion(gameState.difficulty);
+  gameState.question = question;
+  questionElement.textContent = question.text;
+  answer.value = question.answer;
+  answer.collected = false;
+  keys.clear();
+  resetPlayer();
+  camera.x = 0;
+  setGameStatus("playing", "Collect the matching answer!");
+}
+
+function handleDifficultyChange() {
+  gameState.difficulty = difficultySelect.value;
+  startNewQuestion();
+}
+
 function updateHorizontalMovement(deltaTime) {
   const movingLeft = keys.has("ArrowLeft") || keys.has("a");
   const movingRight = keys.has("ArrowRight") || keys.has("d");
@@ -808,7 +828,8 @@ function handleWindowBlur() {
 }
 
 function initializeGame() {
-  if (!canvas || !context || !scoreElement || !messageElement) {
+  if (!canvas || !context || !scoreElement || !messageElement ||
+    !questionElement || !difficultySelect || !newQuestionButton) {
     if (messageElement) {
       messageElement.textContent = "Sorry, this browser cannot run the canvas game.";
     }
@@ -817,10 +838,13 @@ function initializeGame() {
 
   canvas.width = GAME_WIDTH;
   canvas.height = GAME_HEIGHT;
+  difficultySelect.value = gameState.difficulty;
+  difficultySelect.addEventListener("change", handleDifficultyChange);
+  newQuestionButton.addEventListener("click", startNewQuestion);
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("keyup", handleKeyUp);
   window.addEventListener("blur", handleWindowBlur);
-  setGameStatus("playing", "Collect the right number!");
+  startNewQuestion();
   requestAnimationFrame(gameLoop);
 }
 

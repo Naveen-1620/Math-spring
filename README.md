@@ -10,8 +10,10 @@ Open `index.html` in a browser. No build step or external dependencies are requi
 
 - **Left / Right arrow keys** or **A / D**: Move
 - **Space / Up arrow**: Jump
+- **Difficulty selector**: Change question difficulty
+- **New question**: Start another challenge at the selected difficulty
 
-Solve the equation by guiding Math Sprite to the matching number. Questions use addition, subtraction, multiplication, or whole-number division and can be generated at easy, medium, or hard difficulty.
+Solve the equation by guiding Math Sprite to the matching number. Questions use addition, subtraction, multiplication, or whole-number division. The reusable question generator supports easy, medium, and hard difficulty, and division always has a nonzero divisor and whole-number answer.
 
 ## Game loop
 

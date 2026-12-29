@@ -141,6 +141,7 @@ h1 span {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
   min-height: 78px;
   padding: 14px clamp(16px, 4vw, 28px);
@@ -173,8 +174,59 @@ h1 span {
   font-size: 1.4rem;
 }
 
+.question-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.difficulty-picker {
+  display: grid;
+  gap: 3px;
+  color: #76909b;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.difficulty-picker select,
+.new-question-button {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid #d5e4d7;
+  border-radius: 10px;
+  background: #fff;
+  color: #426458;
+  font: inherit;
+  font-weight: 700;
+}
+
+.difficulty-picker select {
+  cursor: pointer;
+}
+
+.new-question-button {
+  align-self: end;
+  border-color: #4ab783;
+  background: #4ab783;
+  color: #fff;
+  cursor: pointer;
+}
+
+.new-question-button:hover {
+  background: #36996d;
+}
+
+.difficulty-picker select:focus-visible,
+.new-question-button:focus-visible {
+  outline: 3px solid #f1bd4c;
+  outline-offset: 2px;
+}
+
 .game-message {
   margin: 0;
+  margin-left: auto;
   color: #568b70;
   font-size: 0.95rem;
   font-weight: 700;
@@ -278,8 +330,10 @@ kbd {
   }
 
   .game-message {
-    max-width: 45%;
+    width: 100%;
+    max-width: 100%;
     font-size: 0.78rem;
+    text-align: left;
   }
 
   .game-footer {
