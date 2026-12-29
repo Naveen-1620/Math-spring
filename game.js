@@ -5,7 +5,7 @@ const scoreElement = document.querySelector("#score");
 const messageElement = document.querySelector("#game-message");
 const questionElement = document.querySelector("#math-problem");
 const questionNumberElement = document.querySelector("#question-number");
-const difficultySelect = document.querySelector("#difficulty-select");
+const levelSelect = document.querySelector("#level-select");
 const newQuestionButton = document.querySelector("#new-question-button");
 const answerChoiceButtons = document.querySelectorAll(".answer-choice");
 
@@ -31,7 +31,7 @@ const POINTS_PER_CORRECT_ANSWER = 1;
 const WRONG_ANSWER_PENALTY = 1;
 const QUESTION_FEEDBACK_DURATION = 1.2;
 
-const DIFFICULTY_SETTINGS = {
+const LEVEL_SETTINGS = {
   level1: {
     operations: ["addition", "subtraction"],
     maxOperand: 10
@@ -42,11 +42,6 @@ const DIFFICULTY_SETTINGS = {
     maxDividend: 200,
     maxDivisor: 20
   }
-};
-const LEGACY_DIFFICULTY_LEVELS = {
-  easy: "level1",
-  medium: "level2",
-  hard: "level2"
 };
 const OPERATION_SYMBOLS = {
   addition: "+",
@@ -59,13 +54,12 @@ function randomInteger(minimum, maximum) {
   return Math.floor(Math.random() * (maximum - minimum + 1)) + minimum;
 }
 
-function generateQuestion(difficulty = "easy", operation) {
-  const level = LEGACY_DIFFICULTY_LEVELS[difficulty] || difficulty;
-  if (!Object.prototype.hasOwnProperty.call(DIFFICULTY_SETTINGS, level)) {
-    throw new RangeError(`Unknown difficulty: ${difficulty}`);
+function generateQuestion(level = "level1", operation) {
+  if (!Object.prototype.hasOwnProperty.call(LEVEL_SETTINGS, level)) {
+    throw new RangeError(`Unknown level: ${level}`);
   }
 
-  const settings = DIFFICULTY_SETTINGS[level];
+  const settings = LEVEL_SETTINGS[level];
   const selectedOperation = operation === undefined
     ? settings.operations[randomInteger(0, settings.operations.length - 1)]
     : operation;
@@ -107,7 +101,7 @@ function generateQuestion(difficulty = "easy", operation) {
   }
 
   return {
-    difficulty: level,
+    level,
     operation: selectedOperation,
     left,
     right,
@@ -200,7 +194,7 @@ const gameState = {
   score: 0,
   elapsedTime: 0,
   previousTimestamp: null,
-  difficulty: "easy",
+  level: "level1",
   questionNumber: 0,
   questionAnswered: false,
   questionAdvanceTimer: 0,
@@ -589,7 +583,7 @@ function resetPlayer() {
 }
 
 function startNewQuestion() {
-  const question = generateQuestion(gameState.difficulty);
+  const question = generateQuestion(gameState.level);
   gameState.question = question;
   gameState.questionNumber += 1;
   questionNumberElement.textContent = String(gameState.questionNumber).padStart(2, "0");
@@ -612,8 +606,8 @@ function startNewQuestion() {
   setGameStatus("playing", "Choose an answer or find the matching orb!");
 }
 
-function handleDifficultyChange() {
-  gameState.difficulty = difficultySelect.value;
+function handleLevelChange() {
+  gameState.level = levelSelect.value;
   startNewQuestion();
 }
 
@@ -941,7 +935,7 @@ function handleWindowBlur() {
 
 function initializeGame() {
   if (!canvas || !context || !scoreElement || !messageElement ||
-    !questionElement || !questionNumberElement || !difficultySelect ||
+    !questionElement || !questionNumberElement || !levelSelect ||
     !newQuestionButton || answerChoiceButtons.length !== 3) {
     if (messageElement) {
       messageElement.textContent = "Sorry, this browser cannot run the canvas game.";
@@ -951,8 +945,8 @@ function initializeGame() {
 
   canvas.width = GAME_WIDTH;
   canvas.height = GAME_HEIGHT;
-  difficultySelect.value = gameState.difficulty;
-  difficultySelect.addEventListener("change", handleDifficultyChange);
+  levelSelect.value = gameState.level;
+  levelSelect.addEventListener("change", handleLevelChange);
   newQuestionButton.addEventListener("click", startNewQuestion);
   answerChoiceButtons.forEach((button) => {
     button.addEventListener("click", () => selectAnswer(button));
