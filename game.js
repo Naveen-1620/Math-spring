@@ -6,6 +6,7 @@ const messageElement = document.querySelector("#game-message");
 
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
+const WORLD_WIDTH = 3400;
 const GRAVITY = 0.55;
 const MOVE_SPEED = 4.2;
 const JUMP_SPEED = -12;
@@ -13,11 +14,20 @@ const MAX_DELTA_TIME = 0.05;
 
 const keys = new Set();
 const platforms = [
-  { x: 0, y: 480, width: GAME_WIDTH, height: 60 },
+  { x: 0, y: 480, width: WORLD_WIDTH, height: 60 },
   { x: 135, y: 385, width: 190, height: 20 },
   { x: 390, y: 315, width: 185, height: 20 },
   { x: 650, y: 390, width: 175, height: 20 },
-  { x: 760, y: 265, width: 145, height: 20 }
+  { x: 760, y: 265, width: 145, height: 20 },
+  { x: 1020, y: 365, width: 180, height: 20 },
+  { x: 1280, y: 305, width: 180, height: 20 },
+  { x: 1540, y: 380, width: 180, height: 20 },
+  { x: 1800, y: 310, width: 180, height: 20 },
+  { x: 2060, y: 375, width: 180, height: 20 },
+  { x: 2320, y: 305, width: 180, height: 20 },
+  { x: 2580, y: 370, width: 180, height: 20 },
+  { x: 2840, y: 300, width: 180, height: 20 },
+  { x: 3100, y: 245, width: 170, height: 20 }
 ];
 
 const player = {
@@ -31,12 +41,24 @@ const player = {
 };
 
 const answer = {
-  x: 815,
-  y: 215,
+  x: 3185,
+  y: 195,
   radius: 25,
   value: 7,
   collected: false
 };
+
+const camera = { x: 0 };
+const clouds = [
+  { x: 70, y: 105, scale: 0.95, speed: 11 },
+  { x: 350, y: 165, scale: 0.7, speed: 17 },
+  { x: 660, y: 88, scale: 0.85, speed: 13 },
+  { x: 900, y: 185, scale: 0.65, speed: 9 }
+];
+const sceneryTrees = Array.from({ length: 14 }, (_, index) => ({
+  x: 60 + index * 250,
+  scale: [0.75, 0.95, 0.65, 1.05][index % 4]
+}));
 
 const gameState = {
   status: "ready",
@@ -53,47 +75,48 @@ function drawBackground() {
   context.fillStyle = gradient;
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-  drawHills();
+  drawMountainLayer(0.12, 405, 145, "#a9d8bd");
+  drawMountainLayer(0.24, 430, 105, "#83c99c");
   drawSun();
 
-  [
-    [105, 100, 1],
-    [355, 155, 0.72],
-    [665, 95, 0.88],
-    [860, 165, 0.66]
-  ].forEach(([x, y, scale]) => drawCloud(x, y, scale));
-
-  drawTree(52, 420, 0.9);
-  drawTree(920, 420, 1.15);
-  drawTree(610, 445, 0.62);
+  drawMovingClouds();
+  drawSceneryTrees();
 }
 
-function drawHills() {
-  context.fillStyle = "#9cdda0";
-  context.beginPath();
-  context.moveTo(0, 375);
-  context.quadraticCurveTo(180, 270, 360, 375);
-  context.quadraticCurveTo(520, 455, 690, 350);
-  context.quadraticCurveTo(830, 280, GAME_WIDTH, 365);
-  context.lineTo(GAME_WIDTH, GAME_HEIGHT);
-  context.lineTo(0, GAME_HEIGHT);
-  context.closePath();
-  context.fill();
+function drawMountainLayer(scrollFactor, baseY, peakHeight, color) {
+  const tileWidth = 720;
+  const offset = -((camera.x * scrollFactor) % tileWidth);
+  context.fillStyle = color;
 
-  context.fillStyle = "#80ce8d";
-  context.beginPath();
-  context.moveTo(0, 425);
-  context.quadraticCurveTo(235, 335, 455, 425);
-  context.quadraticCurveTo(700, 500, GAME_WIDTH, 390);
-  context.lineTo(GAME_WIDTH, GAME_HEIGHT);
-  context.lineTo(0, GAME_HEIGHT);
-  context.closePath();
-  context.fill();
+  for (let x = offset - tileWidth; x < GAME_WIDTH + tileWidth; x += tileWidth) {
+    context.beginPath();
+    context.moveTo(x, baseY);
+    context.lineTo(x + 115, baseY - peakHeight * 0.5);
+    context.lineTo(x + 205, baseY - 18);
+    context.lineTo(x + 365, baseY - peakHeight);
+    context.lineTo(x + 535, baseY - 24);
+    context.lineTo(x + 630, baseY - peakHeight * 0.68);
+    context.lineTo(x + tileWidth, baseY);
+    context.lineTo(x + tileWidth, GAME_HEIGHT);
+    context.lineTo(x, GAME_HEIGHT);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = "rgba(255, 255, 255, 0.68)";
+    context.beginPath();
+    context.moveTo(x + 365, baseY - peakHeight);
+    context.lineTo(x + 332, baseY - peakHeight * 0.78);
+    context.lineTo(x + 366, baseY - peakHeight * 0.84);
+    context.lineTo(x + 398, baseY - peakHeight * 0.76);
+    context.closePath();
+    context.fill();
+    context.fillStyle = color;
+  }
 }
 
 function drawSun() {
   context.save();
-  context.translate(800, 85);
+  context.translate(800 - camera.x * 0.025, 85);
   context.strokeStyle = "rgba(255, 190, 68, 0.58)";
   context.lineWidth = 5;
   for (let ray = 0; ray < 12; ray += 1) {
@@ -122,6 +145,24 @@ function drawCloud(x, y, scale) {
   context.ellipse(26, 3, 21, 18, 0, 0, Math.PI * 2);
   context.fill();
   context.restore();
+}
+
+function drawMovingClouds() {
+  const cloudRange = GAME_WIDTH + 180;
+  clouds.forEach((cloud) => {
+    const drift = gameState.elapsedTime * cloud.speed + camera.x * 0.08;
+    const x = ((cloud.x - drift) % cloudRange + cloudRange) % cloudRange - 90;
+    drawCloud(x, cloud.y, cloud.scale);
+  });
+}
+
+function drawSceneryTrees() {
+  sceneryTrees.forEach((tree, index) => {
+    const parallax = index % 2 === 0 ? 0.42 : 0.58;
+    const screenX = tree.x - camera.x * parallax;
+    if (screenX < -55 || screenX > GAME_WIDTH + 55) return;
+    drawTree(screenX, 480, tree.scale);
+  });
 }
 
 function drawTree(x, groundY, scale) {
@@ -178,30 +219,26 @@ function drawPlatforms() {
 }
 
 function drawGroundFlowers(ground) {
-  const flowers = [
-    [150, "#ff86a3"],
-    [366, "#ffe16d"],
-    [585, "#fff5e3"],
-    [695, "#ff86a3"],
-    [890, "#ffe16d"]
-  ];
+  const colors = ["#ff86a3", "#ffe16d", "#fff5e3"];
+  const firstFlower = Math.ceil(Math.max(ground.x, camera.x - 20) / 210) * 210;
+  const lastFlower = Math.min(ground.x + ground.width, camera.x + GAME_WIDTH + 20);
 
-  flowers.forEach(([x, color], index) => {
-    if (x < ground.x || x > ground.x + ground.width) return;
-    const y = ground.y - (index % 2 === 0 ? 8 : 5);
+  for (let x = firstFlower; x <= lastFlower; x += 210) {
+    const flowerIndex = Math.floor(x / 210);
+    const y = ground.y - (flowerIndex % 2 === 0 ? 8 : 5);
     context.strokeStyle = "#389963";
     context.lineWidth = 2;
     context.beginPath();
     context.moveTo(x, ground.y);
     context.lineTo(x, y + 3);
     context.stroke();
-    context.fillStyle = color;
+    context.fillStyle = colors[flowerIndex % colors.length];
     context.beginPath();
     context.arc(x, y, 4, 0, Math.PI * 2);
     context.arc(x - 4, y + 3, 3, 0, Math.PI * 2);
     context.arc(x + 4, y + 3, 3, 0, Math.PI * 2);
     context.fill();
-  });
+  }
 }
 
 function drawPlayer() {
@@ -278,7 +315,7 @@ function updatePlayer(deltaTime) {
   if (keys.has("ArrowRight") || keys.has("d")) player.velocityX = MOVE_SPEED;
 
   player.x += player.velocityX * frameScale;
-  player.x = Math.max(0, Math.min(GAME_WIDTH - player.width, player.x));
+  player.x = Math.max(0, Math.min(WORLD_WIDTH - player.width, player.x));
 
   const previousBottom = player.y + player.height;
   player.velocityY += GRAVITY * frameScale;
@@ -306,6 +343,13 @@ function updatePlayer(deltaTime) {
   }
 }
 
+function updateCamera(deltaTime) {
+  const maxCameraX = WORLD_WIDTH - GAME_WIDTH;
+  const targetX = Math.max(0, Math.min(maxCameraX, player.x - GAME_WIDTH * 0.4));
+  const followAmount = Math.min(1, deltaTime * 6);
+  camera.x += (targetX - camera.x) * followAmount;
+}
+
 function setGameStatus(status, message) {
   gameState.status = status;
   messageElement.textContent = message;
@@ -328,18 +372,22 @@ function checkAnswerCollision() {
 }
 
 function update(deltaTime) {
+  gameState.elapsedTime += deltaTime;
   if (gameState.status !== "playing") return;
 
-  gameState.elapsedTime += deltaTime;
   updatePlayer(deltaTime);
+  updateCamera(deltaTime);
   checkAnswerCollision();
 }
 
 function render() {
   drawBackground();
+  context.save();
+  context.translate(-camera.x, 0);
   drawPlatforms();
   drawAnswer();
   drawPlayer();
+  context.restore();
 }
 
 function calculateDeltaTime(timestamp) {
