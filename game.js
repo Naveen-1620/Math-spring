@@ -621,6 +621,8 @@ function showInstructions() {
 
   statusBeforeInstructions = gameState.status;
   gameState.status = "instructions";
+  keys.clear();
+  player.jumpBufferTimer = 0;
   gameShell.classList.add("instructions-open");
   instructionsScreen.hidden = false;
   instructionsButton.setAttribute("aria-expanded", "true");
@@ -882,6 +884,8 @@ function checkAnswerCollision() {
 }
 
 function update(deltaTime) {
+  if (gameState.status === "instructions") return;
+
   gameState.elapsedTime += deltaTime;
   if (gameState.status === "playing") {
     updatePlayer(deltaTime);
@@ -924,6 +928,15 @@ function gameLoop(timestamp) {
 }
 
 function handleKeyDown(event) {
+  if (gameState.status === "instructions") {
+    if (event.key === "Escape") {
+      returnToGame();
+      event.preventDefault();
+    }
+    return;
+  }
+  if (gameState.status !== "playing") return;
+
   const target = event.target instanceof Element ? event.target : null;
   if (target && target.closest("select, input, textarea")) {
     return;
