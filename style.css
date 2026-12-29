@@ -218,6 +218,7 @@ h1 span {
 }
 
 .answer-choice {
+  position: relative;
   min-height: 44px;
   padding: 5px 8px;
   border: 2px solid #b8dff0;
@@ -271,6 +272,20 @@ h1 span {
 
 .answer-choice:disabled {
   cursor: default;
+}
+
+.answer-choice:disabled:not(.is-correct):not(.is-incorrect) {
+  opacity: 0.62;
+}
+
+.answer-choice::before {
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  color: #708b91;
+  content: attr(data-key);
+  font-size: 0.58rem;
+  line-height: 1;
 }
 
 .question-controls {

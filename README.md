@@ -10,10 +10,11 @@ Open `index.html` in a browser. No build step or external dependencies are requi
 
 - **Left / Right arrow keys** or **A / D**: Move
 - **Space / Up arrow**: Jump
+- **1 / 2 / 3** or **Tab + Enter / Space**: Select an answer
 - **Difficulty selector**: Change question difficulty
 - **New question**: Start another challenge at the selected difficulty
 
-Each numbered question appears with three randomized answer choices. An incorrect pick gives retry feedback; a correct pick or collecting the matching orb completes the round. Questions use addition, subtraction, multiplication, or whole-number division. The reusable question generator supports easy, medium, and hard difficulty, and division always has a nonzero divisor and whole-number answer.
+Each numbered question appears with three randomized answer choices. Answers lock after one submission; a correct answer awards a point and an incorrect one applies a one-point penalty (score never drops below zero). Collecting the matching orb also answers correctly. Questions use addition, subtraction, multiplication, or whole-number division. The reusable question generator supports easy, medium, and hard difficulty, and division always has a nonzero divisor and whole-number answer.
 
 ## Game loop
 

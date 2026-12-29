@@ -27,6 +27,8 @@ const CAMERA_FOLLOW_SPEED = 6;
 const CAMERA_FOCUS_X = GAME_WIDTH * 0.4;
 const PLATFORM_CULL_MARGIN = 80;
 const PLAYER_SPAWN = { x: 80, y: 420 };
+const POINTS_PER_CORRECT_ANSWER = 1;
+const WRONG_ANSWER_PENALTY = 1;
 
 const DIFFICULTY_SETTINGS = {
   easy: { maxOperand: 10, maxFactor: 5 },
@@ -187,6 +189,7 @@ const gameState = {
   previousTimestamp: null,
   difficulty: "easy",
   questionNumber: 0,
+  questionAnswered: false,
   question: null
 };
 
@@ -579,6 +582,7 @@ function startNewQuestion() {
   questionElement.textContent = question.text;
   answer.value = question.answer;
   answer.collected = false;
+  gameState.questionAnswered = false;
   const choices = generateAnswerChoices(question.answer);
   answerChoiceButtons.forEach((button, index) => {
     button.dataset.answer = String(choices[index]);
@@ -599,16 +603,25 @@ function handleDifficultyChange() {
 }
 
 function selectAnswer(button) {
-  if (gameState.status !== "playing" || answer.collected || button.disabled) return;
+  if (gameState.status !== "playing" || gameState.questionAnswered || button.disabled) return;
 
   if (Number(button.dataset.answer) === answer.value) {
     completeQuestion();
     return;
   }
 
+  gameState.questionAnswered = true;
+  answer.collected = true;
+  gameState.score = Math.max(0, gameState.score - WRONG_ANSWER_PENALTY);
+  scoreElement.textContent = String(gameState.score);
   button.classList.add("is-incorrect");
-  button.disabled = true;
-  setGameStatus("playing", "Not quite — try another answer!");
+  answerChoiceButtons.forEach((choiceButton) => {
+    choiceButton.disabled = true;
+    if (Number(choiceButton.dataset.answer) === answer.value) {
+      choiceButton.classList.add("is-correct");
+    }
+  });
+  setGameStatus("playing", `Incorrect! -${WRONG_ANSWER_PENALTY} point penalty.`);
 }
 
 function updateHorizontalMovement(deltaTime) {
@@ -796,10 +809,11 @@ function setGameStatus(status, message) {
 }
 
 function completeQuestion() {
-  if (answer.collected) return;
+  if (gameState.questionAnswered) return;
 
+  gameState.questionAnswered = true;
   answer.collected = true;
-  gameState.score += 1;
+  gameState.score += POINTS_PER_CORRECT_ANSWER;
   scoreElement.textContent = String(gameState.score);
   answerChoiceButtons.forEach((button) => {
     button.disabled = true;
@@ -818,7 +832,7 @@ function checkAnswerCollision() {
     height: answer.radius * 2
   };
 
-  if (!answer.collected && overlaps(getPlayerHitbox(), answerBox)) {
+  if (!gameState.questionAnswered && overlaps(getPlayerHitbox(), answerBox)) {
     completeQuestion();
   }
 }
@@ -862,10 +876,20 @@ function gameLoop(timestamp) {
 }
 
 function handleKeyDown(event) {
-  if (event.target instanceof Element &&
-    event.target.closest("button, select, input, textarea")) {
+  const target = event.target instanceof Element ? event.target : null;
+  if (target && (
+    target.closest("select, input, textarea") ||
+    (target.closest("button") && !target.closest(".answer-choice"))
+  )) {
     return;
   }
+
+  if (/^[1-3]$/.test(event.key)) {
+    selectAnswer(answerChoiceButtons[Number(event.key) - 1]);
+    event.preventDefault();
+    return;
+  }
+  if (target && target.closest(".answer-choice")) return;
 
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const isJumpKey = event.key === " " || event.key === "ArrowUp";
