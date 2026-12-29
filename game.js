@@ -29,6 +29,7 @@ const PLATFORM_CULL_MARGIN = 80;
 const PLAYER_SPAWN = { x: 80, y: 420 };
 const POINTS_PER_CORRECT_ANSWER = 1;
 const WRONG_ANSWER_PENALTY = 1;
+const QUESTION_FEEDBACK_DURATION = 1.2;
 
 const DIFFICULTY_SETTINGS = {
   easy: { maxOperand: 10, maxFactor: 5 },
@@ -190,6 +191,7 @@ const gameState = {
   difficulty: "easy",
   questionNumber: 0,
   questionAnswered: false,
+  questionAdvanceTimer: 0,
   question: null
 };
 
@@ -583,6 +585,7 @@ function startNewQuestion() {
   answer.value = question.answer;
   answer.collected = false;
   gameState.questionAnswered = false;
+  gameState.questionAdvanceTimer = 0;
   const choices = generateAnswerChoices(question.answer);
   answerChoiceButtons.forEach((button, index) => {
     button.dataset.answer = String(choices[index]);
@@ -621,7 +624,11 @@ function selectAnswer(button) {
       choiceButton.classList.add("is-correct");
     }
   });
-  setGameStatus("playing", `Incorrect! -${WRONG_ANSWER_PENALTY} point penalty.`);
+  gameState.questionAdvanceTimer = QUESTION_FEEDBACK_DURATION;
+  setGameStatus(
+    "playing",
+    `Incorrect! -${WRONG_ANSWER_PENALTY} point penalty. Next question soon!`
+  );
 }
 
 function updateHorizontalMovement(deltaTime) {
@@ -821,7 +828,11 @@ function completeQuestion() {
       button.classList.add("is-correct");
     }
   });
-  setGameStatus("won", "Correct! Nice math!");
+  gameState.questionAdvanceTimer = QUESTION_FEEDBACK_DURATION;
+  setGameStatus(
+    "playing",
+    `Correct! +${POINTS_PER_CORRECT_ANSWER} point. Next question soon!`
+  );
 }
 
 function checkAnswerCollision() {
@@ -843,6 +854,10 @@ function update(deltaTime) {
     updatePlayer(deltaTime);
     updateCamera(deltaTime);
     checkAnswerCollision();
+  }
+  if (gameState.questionAdvanceTimer > 0) {
+    gameState.questionAdvanceTimer = Math.max(0, gameState.questionAdvanceTimer - deltaTime);
+    if (gameState.questionAdvanceTimer === 0) startNewQuestion();
   }
   updatePlayerAnimation(deltaTime);
 }
@@ -877,10 +892,7 @@ function gameLoop(timestamp) {
 
 function handleKeyDown(event) {
   const target = event.target instanceof Element ? event.target : null;
-  if (target && (
-    target.closest("select, input, textarea") ||
-    (target.closest("button") && !target.closest(".answer-choice"))
-  )) {
+  if (target && target.closest("select, input, textarea")) {
     return;
   }
 
@@ -889,7 +901,10 @@ function handleKeyDown(event) {
     event.preventDefault();
     return;
   }
-  if (target && target.closest(".answer-choice")) return;
+  if (target && target.closest("button") &&
+    (event.key === " " || event.key === "Enter")) {
+    return;
+  }
 
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const isJumpKey = event.key === " " || event.key === "ArrowUp";
