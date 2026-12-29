@@ -8,12 +8,15 @@ const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
 const WORLD_WIDTH = 3400;
 const GRAVITY = 0.55;
-const MOVE_SPEED = 4.2;
+const MAX_MOVE_SPEED = 260;
+const MOVE_ACCELERATION = 1800;
+const MOVE_FRICTION = 2200;
 const JUMP_SPEED = -12;
 const MAX_DELTA_TIME = 0.05;
 const CAMERA_FOLLOW_SPEED = 6;
 const CAMERA_FOCUS_X = GAME_WIDTH * 0.4;
 const PLATFORM_CULL_MARGIN = 80;
+const PLAYER_SPAWN = { x: 80, y: 420 };
 
 const keys = new Set();
 const platforms = [
@@ -34,10 +37,16 @@ const platforms = [
 ];
 
 const player = {
-  x: 80,
-  y: 420,
-  width: 34,
-  height: 42,
+  x: PLAYER_SPAWN.x,
+  y: PLAYER_SPAWN.y,
+  width: 36,
+  height: 46,
+  hitbox: {
+    offsetX: 4,
+    offsetY: 5,
+    width: 28,
+    height: 39
+  },
   velocityX: 0,
   velocityY: 0,
   grounded: false
@@ -249,41 +258,112 @@ function drawGroundFlowers(ground) {
   }
 }
 
-function drawPlayer() {
-  context.fillStyle = "#d68139";
-  context.fillRect(player.x - 2, player.y + 4, player.width + 4, player.height - 3);
+function drawRoundedRect(x, y, width, height, radius) {
+  const corner = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + corner, y);
+  context.lineTo(x + width - corner, y);
+  context.quadraticCurveTo(x + width, y, x + width, y + corner);
+  context.lineTo(x + width, y + height - corner);
+  context.quadraticCurveTo(x + width, y + height, x + width - corner, y + height);
+  context.lineTo(x + corner, y + height);
+  context.quadraticCurveTo(x, y + height, x, y + height - corner);
+  context.lineTo(x, y + corner);
+  context.quadraticCurveTo(x, y, x + corner, y);
+  context.closePath();
+}
 
+function drawPlayer() {
+  const x = player.x;
+  const y = player.y;
+
+  context.save();
+  context.lineJoin = "round";
+
+  context.fillStyle = "rgba(67, 93, 73, 0.2)";
+  context.beginPath();
+  context.ellipse(x + 18, y + 44, 14, 3, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#a65f3a";
+  drawRoundedRect(x + 3, y + 12, 9, 12, 4);
+  context.fill();
+  context.strokeStyle = "#895034";
+  context.lineWidth = 1.5;
+  context.stroke();
+  drawRoundedRect(x + 24, y + 12, 9, 12, 4);
+  context.fillStyle = "#a65f3a";
+  context.fill();
+  context.stroke();
+
+  context.fillStyle = "#ee795d";
+  drawRoundedRect(x + 4, y + 39, 13, 7, 4);
+  context.fill();
+  drawRoundedRect(x + 19, y + 39, 13, 7, 4);
+  context.fill();
+
+  context.fillStyle = "#a65f3a";
+  drawRoundedRect(x + 1, y + 3, 34, 41, 12);
+  context.fill();
   context.fillStyle = "#ffd35f";
-  context.fillRect(player.x, player.y, player.width, player.height - 4);
+  drawRoundedRect(x + 3, y + 4, 30, 37, 11);
+  context.fill();
+  context.strokeStyle = "#a65f3a";
+  context.lineWidth = 2;
+  context.stroke();
+
   context.fillStyle = "#fff09a";
-  context.fillRect(player.x + 5, player.y + 4, 8, 4);
+  drawRoundedRect(x + 6, y + 8, 9, 4, 2);
+  context.fill();
+
+  context.strokeStyle = "#418c63";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(x + 18, y + 5);
+  context.lineTo(x + 18, y + 1);
+  context.stroke();
+  context.fillStyle = "#58be7b";
+  context.beginPath();
+  context.ellipse(x + 21, y + 1, 5, 2.5, -0.5, 0, Math.PI * 2);
+  context.fill();
 
   context.fillStyle = "#fff";
   context.beginPath();
-  context.arc(player.x + 12, player.y + 15, 5, 0, Math.PI * 2);
-  context.arc(player.x + 25, player.y + 15, 5, 0, Math.PI * 2);
+  context.ellipse(x + 12, y + 18, 4.5, 5.5, 0, 0, Math.PI * 2);
+  context.ellipse(x + 24, y + 18, 4.5, 5.5, 0, 0, Math.PI * 2);
   context.fill();
   context.fillStyle = "#35486b";
   context.beginPath();
-  context.arc(player.x + 13, player.y + 16, 2.5, 0, Math.PI * 2);
-  context.arc(player.x + 26, player.y + 16, 2.5, 0, Math.PI * 2);
+  context.arc(x + 13, y + 19, 2.4, 0, Math.PI * 2);
+  context.arc(x + 25, y + 19, 2.4, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#fff";
+  context.beginPath();
+  context.arc(x + 13.5, y + 18.5, 0.8, 0, Math.PI * 2);
+  context.arc(x + 25.5, y + 18.5, 0.8, 0, Math.PI * 2);
   context.fill();
 
   context.fillStyle = "#f18c87";
   context.beginPath();
-  context.arc(player.x + 5, player.y + 23, 3, 0, Math.PI * 2);
-  context.arc(player.x + 30, player.y + 23, 3, 0, Math.PI * 2);
+  context.arc(x + 7, y + 26, 3, 0, Math.PI * 2);
+  context.arc(x + 29, y + 26, 3, 0, Math.PI * 2);
   context.fill();
 
-  context.strokeStyle = "#aa6536";
-  context.lineWidth = 2;
+  context.strokeStyle = "#965839";
+  context.lineWidth = 1.8;
   context.beginPath();
-  context.arc(player.x + 19, player.y + 23, 5, 0.2, Math.PI - 0.2);
+  context.arc(x + 18, y + 25, 4, 0.2, Math.PI - 0.2);
   context.stroke();
 
-  context.fillStyle = "#ee795d";
-  context.fillRect(player.x + 4, player.y + player.height - 7, 11, 7);
-  context.fillRect(player.x + 20, player.y + player.height - 7, 11, 7);
+  context.fillStyle = "#50b98a";
+  drawRoundedRect(x + 9, y + 32, 18, 7, 3);
+  context.fill();
+  context.fillStyle = "#fff09a";
+  context.font = "bold 7px Trebuchet MS, Arial, sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("+", x + 18, y + 35.5);
+  context.restore();
 }
 
 function drawAnswer() {
@@ -316,37 +396,72 @@ function overlaps(first, second) {
     first.y + first.height > second.y;
 }
 
+function getPlayerHitbox() {
+  return {
+    x: player.x + player.hitbox.offsetX,
+    y: player.y + player.hitbox.offsetY,
+    width: player.hitbox.width,
+    height: player.hitbox.height
+  };
+}
+
+function resetPlayer() {
+  player.x = PLAYER_SPAWN.x;
+  player.y = PLAYER_SPAWN.y;
+  player.velocityX = 0;
+  player.velocityY = 0;
+  player.grounded = false;
+}
+
+function updateHorizontalMovement(deltaTime) {
+  const movingLeft = keys.has("ArrowLeft") || keys.has("a");
+  const movingRight = keys.has("ArrowRight") || keys.has("d");
+  const direction = Number(movingRight) - Number(movingLeft);
+
+  if (direction !== 0) {
+    player.velocityX += direction * MOVE_ACCELERATION * deltaTime;
+    player.velocityX = Math.max(
+      -MAX_MOVE_SPEED,
+      Math.min(MAX_MOVE_SPEED, player.velocityX)
+    );
+  } else {
+    const friction = MOVE_FRICTION * deltaTime;
+    if (Math.abs(player.velocityX) <= friction) {
+      player.velocityX = 0;
+    } else {
+      player.velocityX -= Math.sign(player.velocityX) * friction;
+    }
+  }
+
+  player.x += player.velocityX * deltaTime;
+  player.x = Math.max(0, Math.min(WORLD_WIDTH - player.width, player.x));
+}
+
 function updatePlayer(deltaTime) {
   const frameScale = deltaTime * 60;
-  player.velocityX = 0;
-  if (keys.has("ArrowLeft") || keys.has("a")) player.velocityX = -MOVE_SPEED;
-  if (keys.has("ArrowRight") || keys.has("d")) player.velocityX = MOVE_SPEED;
+  updateHorizontalMovement(deltaTime);
 
-  player.x += player.velocityX * frameScale;
-  player.x = Math.max(0, Math.min(WORLD_WIDTH - player.width, player.x));
-
-  const previousBottom = player.y + player.height;
+  const previousBottom = getPlayerHitbox().y + player.hitbox.height;
   player.velocityY += GRAVITY * frameScale;
   player.y += player.velocityY * frameScale;
   player.grounded = false;
 
   platforms.forEach((platform) => {
+    const hitbox = getPlayerHitbox();
     const crossedPlatform = previousBottom <= platform.y &&
-      player.y + player.height >= platform.y;
-    const overlapsPlatform = player.x + player.width > platform.x &&
-      player.x < platform.x + platform.width;
+      hitbox.y + hitbox.height >= platform.y;
+    const overlapsPlatform = hitbox.x + hitbox.width > platform.x &&
+      hitbox.x < platform.x + platform.width;
 
     if (player.velocityY >= 0 && crossedPlatform && overlapsPlatform) {
-      player.y = platform.y - player.height;
+      player.y = platform.y - player.hitbox.offsetY - player.hitbox.height;
       player.velocityY = 0;
       player.grounded = true;
     }
   });
 
   if (player.y > GAME_HEIGHT) {
-    player.x = 80;
-    player.y = 420;
-    player.velocityY = 0;
+    resetPlayer();
     setGameStatus("playing", "Try again — you can do it!");
   }
 }
@@ -372,7 +487,7 @@ function checkAnswerCollision() {
     height: answer.radius * 2
   };
 
-  if (!answer.collected && overlaps(player, answerBox)) {
+  if (!answer.collected && overlaps(getPlayerHitbox(), answerBox)) {
     answer.collected = true;
     gameState.score += 1;
     scoreElement.textContent = String(gameState.score);
