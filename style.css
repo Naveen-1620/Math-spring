@@ -211,6 +211,12 @@ h1 span {
   line-height: 1.1;
 }
 
+.question-time-note {
+  color: #568b70;
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
 .answer-choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(54px, 68px));

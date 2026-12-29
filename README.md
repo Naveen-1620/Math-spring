@@ -11,10 +11,10 @@ Open `index.html` in a browser. No build step or external dependencies are requi
 - **Left / Right arrow keys** or **A / D**: Move
 - **Space / Up arrow**: Jump
 - **1 / 2 / 3** or **Tab + Enter / Space**: Select an answer
-- **Difficulty selector**: Change question difficulty
+- **Math level selector**: Choose Level 1 or Level 2
 - **New question**: Start another challenge at the selected difficulty
 
-Each numbered question appears with three randomized answer choices. Answers lock after one submission; a correct answer awards a point and an incorrect one applies a one-point penalty (score never drops below zero). Feedback stays visible briefly before the next question begins, while platform movement continues. Collecting the matching orb also answers correctly. Questions use addition, subtraction, multiplication, or whole-number division. The reusable question generator supports easy, medium, and hard difficulty, and division always has a nonzero divisor and whole-number answer.
+Each numbered question appears with three randomized answer choices and has no solve timer. Level 1 generates basic addition and subtraction with operands from 1 to 10. Level 2 generates multiplication using factors up to 20, or exact whole-number division with divisors up to 20 and dividends up to 200. Answers lock after one submission; a correct answer awards a point and an incorrect one applies a one-point penalty (score never drops below zero). Feedback stays visible briefly before the next question begins, while platform movement continues. Collecting the matching orb also answers correctly.
 
 ## Game loop
 
