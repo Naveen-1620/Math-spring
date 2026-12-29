@@ -26,13 +26,26 @@
 
     <section class="game-panel" aria-label="Math Sprite game">
       <div class="game-hud">
-        <div class="mission">
-          <span class="mission-icon" aria-hidden="true">✦</span>
-          <div class="problem">
-            <span class="hud-label">Your mission · find the answer</span>
-            <strong id="math-problem" aria-live="polite">Ready for a question</strong>
+        <section class="question-panel" aria-labelledby="question-heading">
+          <div class="question-heading">
+            <div class="question-number">
+              <span>Question</span>
+              <strong id="question-number">01</strong>
+            </div>
+            <div class="question-equation">
+              <span id="question-heading">Solve the math!</span>
+              <strong id="math-problem" aria-live="polite">Ready for a question</strong>
+            </div>
           </div>
-        </div>
+          <div class="answer-choices" role="group" aria-label="Choose your answer">
+            <button class="answer-choice" type="button" data-answer="0">—</button>
+            <button class="answer-choice" type="button" data-answer="0">—</button>
+            <button class="answer-choice" type="button" data-answer="0">—</button>
+          </div>
+          <p id="game-message" class="answer-feedback" role="status" aria-live="polite">
+            Choose an answer or find the matching orb!
+          </p>
+        </section>
         <div class="question-controls">
           <label class="difficulty-picker" for="difficulty-select">
             <span>Difficulty</span>
@@ -46,9 +59,6 @@
             New question
           </button>
         </div>
-        <p id="game-message" class="game-message" aria-live="polite">
-          Collect the right number!
-        </p>
       </div>
       <div class="canvas-wrap">
         <canvas id="game-canvas" width="960" height="540"

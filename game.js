@@ -4,8 +4,10 @@ const context = canvas ? canvas.getContext("2d") : null;
 const scoreElement = document.querySelector("#score");
 const messageElement = document.querySelector("#game-message");
 const questionElement = document.querySelector("#math-problem");
+const questionNumberElement = document.querySelector("#question-number");
 const difficultySelect = document.querySelector("#difficulty-select");
 const newQuestionButton = document.querySelector("#new-question-button");
+const answerChoiceButtons = document.querySelectorAll(".answer-choice");
 
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
@@ -99,6 +101,24 @@ function generateQuestion(difficulty = "easy", operation) {
   };
 }
 
+function generateAnswerChoices(correctAnswer) {
+  const choices = new Set([correctAnswer]);
+
+  while (choices.size < 3) {
+    const offset = randomInteger(1, 9);
+    const direction = correctAnswer === 0 || Math.random() < 0.5 ? 1 : -1;
+    choices.add(Math.max(0, correctAnswer + direction * offset));
+  }
+
+  const shuffledChoices = Array.from(choices);
+  for (let index = shuffledChoices.length - 1; index > 0; index -= 1) {
+    const swapIndex = randomInteger(0, index);
+    [shuffledChoices[index], shuffledChoices[swapIndex]] =
+      [shuffledChoices[swapIndex], shuffledChoices[index]];
+  }
+  return shuffledChoices;
+}
+
 const keys = new Set();
 const platforms = [
   { x: 0, y: 480, width: WORLD_WIDTH, height: 60 },
@@ -166,6 +186,7 @@ const gameState = {
   elapsedTime: 0,
   previousTimestamp: null,
   difficulty: "easy",
+  questionNumber: 0,
   question: null
 };
 
@@ -553,18 +574,41 @@ function resetPlayer() {
 function startNewQuestion() {
   const question = generateQuestion(gameState.difficulty);
   gameState.question = question;
+  gameState.questionNumber += 1;
+  questionNumberElement.textContent = String(gameState.questionNumber).padStart(2, "0");
   questionElement.textContent = question.text;
   answer.value = question.answer;
   answer.collected = false;
+  const choices = generateAnswerChoices(question.answer);
+  answerChoiceButtons.forEach((button, index) => {
+    button.dataset.answer = String(choices[index]);
+    button.textContent = String(choices[index]);
+    button.setAttribute("aria-label", `Answer option ${index + 1}: ${choices[index]}`);
+    button.classList.remove("is-correct", "is-incorrect");
+    button.disabled = false;
+  });
   keys.clear();
   resetPlayer();
   camera.x = 0;
-  setGameStatus("playing", "Collect the matching answer!");
+  setGameStatus("playing", "Choose an answer or find the matching orb!");
 }
 
 function handleDifficultyChange() {
   gameState.difficulty = difficultySelect.value;
   startNewQuestion();
+}
+
+function selectAnswer(button) {
+  if (gameState.status !== "playing" || answer.collected || button.disabled) return;
+
+  if (Number(button.dataset.answer) === answer.value) {
+    completeQuestion();
+    return;
+  }
+
+  button.classList.add("is-incorrect");
+  button.disabled = true;
+  setGameStatus("playing", "Not quite — try another answer!");
 }
 
 function updateHorizontalMovement(deltaTime) {
@@ -751,6 +795,21 @@ function setGameStatus(status, message) {
   messageElement.textContent = message;
 }
 
+function completeQuestion() {
+  if (answer.collected) return;
+
+  answer.collected = true;
+  gameState.score += 1;
+  scoreElement.textContent = String(gameState.score);
+  answerChoiceButtons.forEach((button) => {
+    button.disabled = true;
+    if (Number(button.dataset.answer) === answer.value) {
+      button.classList.add("is-correct");
+    }
+  });
+  setGameStatus("won", "Correct! Nice math!");
+}
+
 function checkAnswerCollision() {
   const answerBox = {
     x: answer.x - answer.radius,
@@ -760,10 +819,7 @@ function checkAnswerCollision() {
   };
 
   if (!answer.collected && overlaps(getPlayerHitbox(), answerBox)) {
-    answer.collected = true;
-    gameState.score += 1;
-    scoreElement.textContent = String(gameState.score);
-    setGameStatus("won", "Correct! Nice math!");
+    completeQuestion();
   }
 }
 
@@ -806,6 +862,11 @@ function gameLoop(timestamp) {
 }
 
 function handleKeyDown(event) {
+  if (event.target instanceof Element &&
+    event.target.closest("button, select, input, textarea")) {
+    return;
+  }
+
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const isJumpKey = event.key === " " || event.key === "ArrowUp";
   if (["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(event.key)) {
@@ -829,7 +890,8 @@ function handleWindowBlur() {
 
 function initializeGame() {
   if (!canvas || !context || !scoreElement || !messageElement ||
-    !questionElement || !difficultySelect || !newQuestionButton) {
+    !questionElement || !questionNumberElement || !difficultySelect ||
+    !newQuestionButton || answerChoiceButtons.length !== 3) {
     if (messageElement) {
       messageElement.textContent = "Sorry, this browser cannot run the canvas game.";
     }
@@ -841,6 +903,9 @@ function initializeGame() {
   difficultySelect.value = gameState.difficulty;
   difficultySelect.addEventListener("change", handleDifficultyChange);
   newQuestionButton.addEventListener("click", startNewQuestion);
+  answerChoiceButtons.forEach((button) => {
+    button.addEventListener("click", () => selectAnswer(button));
+  });
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("keyup", handleKeyUp);
   window.addEventListener("blur", handleWindowBlur);

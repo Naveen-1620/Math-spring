@@ -13,7 +13,7 @@ Open `index.html` in a browser. No build step or external dependencies are requi
 - **Difficulty selector**: Change question difficulty
 - **New question**: Start another challenge at the selected difficulty
 
-Solve the equation by guiding Math Sprite to the matching number. Questions use addition, subtraction, multiplication, or whole-number division. The reusable question generator supports easy, medium, and hard difficulty, and division always has a nonzero divisor and whole-number answer.
+Each numbered question appears with three randomized answer choices. An incorrect pick gives retry feedback; a correct pick or collecting the matching orb completes the round. Questions use addition, subtraction, multiplication, or whole-number division. The reusable question generator supports easy, medium, and hard difficulty, and division always has a nonzero divisor and whole-number answer.
 
 ## Game loop
 
