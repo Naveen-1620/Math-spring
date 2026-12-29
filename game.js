@@ -8,6 +8,11 @@ const questionNumberElement = document.querySelector("#question-number");
 const levelSelect = document.querySelector("#level-select");
 const newQuestionButton = document.querySelector("#new-question-button");
 const answerChoiceButtons = document.querySelectorAll(".answer-choice");
+const instructionsButton = document.querySelector("#instructions-button");
+const instructionsScreen = document.querySelector("#instructions-screen");
+const backToGameButton = document.querySelector("#back-to-game-button");
+const gameShell = document.querySelector(".game-shell");
+let statusBeforeInstructions = "playing";
 
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
@@ -611,6 +616,28 @@ function handleLevelChange() {
   startNewQuestion();
 }
 
+function showInstructions() {
+  if (!instructionsScreen.hidden) return;
+
+  statusBeforeInstructions = gameState.status;
+  gameState.status = "instructions";
+  gameShell.classList.add("instructions-open");
+  instructionsScreen.hidden = false;
+  instructionsButton.setAttribute("aria-expanded", "true");
+  backToGameButton.focus();
+}
+
+function returnToGame() {
+  if (instructionsScreen.hidden) return;
+
+  instructionsScreen.hidden = true;
+  gameShell.classList.remove("instructions-open");
+  gameState.status = statusBeforeInstructions;
+  keys.clear();
+  instructionsButton.setAttribute("aria-expanded", "false");
+  instructionsButton.focus();
+}
+
 function selectAnswer(button) {
   if (gameState.status !== "playing" || gameState.questionAnswered || button.disabled) return;
 
@@ -936,7 +963,8 @@ function handleWindowBlur() {
 function initializeGame() {
   if (!canvas || !context || !scoreElement || !messageElement ||
     !questionElement || !questionNumberElement || !levelSelect ||
-    !newQuestionButton || answerChoiceButtons.length !== 3) {
+    !newQuestionButton || answerChoiceButtons.length !== 3 ||
+    !instructionsButton || !instructionsScreen || !backToGameButton || !gameShell) {
     if (messageElement) {
       messageElement.textContent = "Sorry, this browser cannot run the canvas game.";
     }
@@ -948,6 +976,8 @@ function initializeGame() {
   levelSelect.value = gameState.level;
   levelSelect.addEventListener("change", handleLevelChange);
   newQuestionButton.addEventListener("click", startNewQuestion);
+  instructionsButton.addEventListener("click", showInstructions);
+  backToGameButton.addEventListener("click", returnToGame);
   answerChoiceButtons.forEach((button) => {
     button.addEventListener("click", () => selectAnswer(button));
   });
