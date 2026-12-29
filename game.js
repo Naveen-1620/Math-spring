@@ -32,11 +32,22 @@ const WRONG_ANSWER_PENALTY = 1;
 const QUESTION_FEEDBACK_DURATION = 1.2;
 
 const DIFFICULTY_SETTINGS = {
-  easy: { maxOperand: 10, maxFactor: 5 },
-  medium: { maxOperand: 20, maxFactor: 12 },
-  hard: { maxOperand: 100, maxFactor: 20 }
+  level1: {
+    operations: ["addition", "subtraction"],
+    maxOperand: 10
+  },
+  level2: {
+    operations: ["multiplication", "division"],
+    maxFactor: 20,
+    maxDividend: 200,
+    maxDivisor: 20
+  }
 };
-const QUESTION_OPERATIONS = ["addition", "subtraction", "multiplication", "division"];
+const LEGACY_DIFFICULTY_LEVELS = {
+  easy: "level1",
+  medium: "level2",
+  hard: "level2"
+};
 const OPERATION_SYMBOLS = {
   addition: "+",
   subtraction: "−",
@@ -49,18 +60,19 @@ function randomInteger(minimum, maximum) {
 }
 
 function generateQuestion(difficulty = "easy", operation) {
-  if (!Object.prototype.hasOwnProperty.call(DIFFICULTY_SETTINGS, difficulty)) {
+  const level = LEGACY_DIFFICULTY_LEVELS[difficulty] || difficulty;
+  if (!Object.prototype.hasOwnProperty.call(DIFFICULTY_SETTINGS, level)) {
     throw new RangeError(`Unknown difficulty: ${difficulty}`);
   }
 
+  const settings = DIFFICULTY_SETTINGS[level];
   const selectedOperation = operation === undefined
-    ? QUESTION_OPERATIONS[randomInteger(0, QUESTION_OPERATIONS.length - 1)]
+    ? settings.operations[randomInteger(0, settings.operations.length - 1)]
     : operation;
-  if (!Object.prototype.hasOwnProperty.call(OPERATION_SYMBOLS, selectedOperation)) {
-    throw new RangeError(`Unknown operation: ${selectedOperation}`);
+  if (!settings.operations.includes(selectedOperation)) {
+    throw new RangeError(`Operation ${selectedOperation} is not available in ${level}`);
   }
 
-  const settings = DIFFICULTY_SETTINGS[difficulty];
   let left;
   let right;
   let answer;
@@ -87,15 +99,15 @@ function generateQuestion(difficulty = "easy", operation) {
       break;
     }
     case "division": {
-      right = randomInteger(1, settings.maxOperand);
-      answer = randomInteger(1, Math.floor(settings.maxOperand / right));
+      right = randomInteger(1, settings.maxDivisor);
+      answer = randomInteger(1, Math.floor(settings.maxDividend / right));
       left = right * answer;
       break;
     }
   }
 
   return {
-    difficulty,
+    difficulty: level,
     operation: selectedOperation,
     left,
     right,
