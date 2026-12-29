@@ -12,6 +12,8 @@ const JUMP_VELOCITY = -720;
 const MAX_FALL_SPEED = 1200;
 const JUMP_BUFFER_DURATION = 0.12;
 const COYOTE_DURATION = 0.1;
+const LANDING_ANIMATION_DURATION = 0.16;
+const RUN_ANIMATION_THRESHOLD = 24;
 const MAX_MOVE_SPEED = 260;
 const MOVE_ACCELERATION = 1800;
 const MOVE_FRICTION = 2200;
@@ -54,7 +56,12 @@ const player = {
   velocityY: 0,
   grounded: false,
   jumpBufferTimer: 0,
-  coyoteTimer: 0
+  coyoteTimer: 0,
+  animation: {
+    state: "idle",
+    elapsed: 0,
+    landingTimer: 0
+  }
 };
 
 const answer = {
@@ -279,32 +286,73 @@ function drawRoundedRect(x, y, width, height, radius) {
 }
 
 function drawPlayer() {
-  const x = player.x;
-  const y = player.y;
+  const animation = player.animation;
+  const phase = animation.elapsed;
+  let offsetY = 0;
+  let scaleX = 1;
+  let scaleY = 1;
+  let rotation = 0;
+  let stride = 0;
+  let armSwing = 0;
+
+  if (animation.state === "idle") {
+    offsetY = Math.sin(phase * 3.2) * 1.2;
+  } else if (animation.state === "running") {
+    stride = Math.sin(phase * 15) * 2.5;
+    armSwing = Math.sin(phase * 15) * 3;
+    offsetY = -Math.abs(Math.sin(phase * 15)) * 2.2;
+    scaleX = 1 + Math.cos(phase * 15) * 0.035;
+    scaleY = 1 - Math.abs(Math.sin(phase * 15)) * 0.04;
+    rotation = Math.sin(phase * 15) * 0.025;
+  } else if (animation.state === "jumping") {
+    scaleX = 0.94;
+    scaleY = 1.08;
+    rotation = -0.04;
+    armSwing = -3;
+  } else if (animation.state === "falling") {
+    scaleX = 1.05;
+    scaleY = 0.94;
+    rotation = 0.04;
+    armSwing = 3;
+  } else if (animation.state === "landing") {
+    const squash = animation.landingTimer / LANDING_ANIMATION_DURATION;
+    scaleX = 1 + squash * 0.12;
+    scaleY = 1 - squash * 0.16;
+  }
 
   context.save();
   context.lineJoin = "round";
-
   context.fillStyle = "rgba(67, 93, 73, 0.2)";
   context.beginPath();
-  context.ellipse(x + 18, y + 44, 14, 3, 0, 0, Math.PI * 2);
+  context.ellipse(player.x + player.width / 2, player.y + 44, 14, 3, 0, 0, Math.PI * 2);
   context.fill();
 
+  context.translate(
+    player.x + player.width / 2,
+    player.y + player.height / 2 + offsetY
+  );
+  context.rotate(rotation);
+  context.scale(scaleX, scaleY);
+  context.translate(-player.width / 2, -player.height / 2);
+
+  const x = 0;
+  const y = 0;
+
   context.fillStyle = "#a65f3a";
-  drawRoundedRect(x + 3, y + 12, 9, 12, 4);
+  drawRoundedRect(x + 2, y + 20 + armSwing, 8, 11, 4);
   context.fill();
   context.strokeStyle = "#895034";
   context.lineWidth = 1.5;
   context.stroke();
-  drawRoundedRect(x + 24, y + 12, 9, 12, 4);
+  drawRoundedRect(x + 26, y + 20 - armSwing, 8, 11, 4);
   context.fillStyle = "#a65f3a";
   context.fill();
   context.stroke();
 
   context.fillStyle = "#ee795d";
-  drawRoundedRect(x + 4, y + 39, 13, 7, 4);
+  drawRoundedRect(x + 4 + stride, y + 39, 13, 7, 4);
   context.fill();
-  drawRoundedRect(x + 19, y + 39, 13, 7, 4);
+  drawRoundedRect(x + 19 - stride, y + 39, 13, 7, 4);
   context.fill();
 
   context.fillStyle = "#a65f3a";
@@ -334,8 +382,9 @@ function drawPlayer() {
 
   context.fillStyle = "#fff";
   context.beginPath();
-  context.ellipse(x + 12, y + 18, 4.5, 5.5, 0, 0, Math.PI * 2);
-  context.ellipse(x + 24, y + 18, 4.5, 5.5, 0, 0, Math.PI * 2);
+  const eyeHeight = animation.state === "idle" && phase % 3.5 > 3.35 ? 1.3 : 5.5;
+  context.ellipse(x + 12, y + 18, 4.5, eyeHeight, 0, 0, Math.PI * 2);
+  context.ellipse(x + 24, y + 18, 4.5, eyeHeight, 0, 0, Math.PI * 2);
   context.fill();
   context.fillStyle = "#35486b";
   context.beginPath();
@@ -418,6 +467,9 @@ function resetPlayer() {
   player.grounded = false;
   player.jumpBufferTimer = 0;
   player.coyoteTimer = 0;
+  player.animation.state = "idle";
+  player.animation.elapsed = 0;
+  player.animation.landingTimer = 0;
 }
 
 function updateHorizontalMovement(deltaTime) {
@@ -440,8 +492,35 @@ function updateHorizontalMovement(deltaTime) {
     }
   }
 
+  movePlayerHorizontally(player.velocityX * deltaTime);
+}
+
+function movePlayerHorizontally(deltaX) {
+  if (deltaX === 0) return;
+
+  const hitbox = getPlayerHitbox();
+  let allowedDelta = deltaX;
+  let hitPlatformSide = false;
+
+  platforms.forEach((platform) => {
+    const platformRight = platform.x + platform.width;
+    const overlapsVertically = hitbox.y < platform.y + platform.height &&
+      hitbox.y + hitbox.height > platform.y;
+    if (!overlapsVertically) return;
+
+    if (deltaX > 0 && hitbox.x + hitbox.width <= platform.x &&
+      hitbox.x + hitbox.width + deltaX > platform.x) {
+      allowedDelta = Math.min(allowedDelta, platform.x - hitbox.x - hitbox.width);
+      hitPlatformSide = true;
+    } else if (deltaX < 0 && hitbox.x >= platformRight &&
+      hitbox.x + deltaX < platformRight) {
+      allowedDelta = Math.max(allowedDelta, platformRight - hitbox.x);
+      hitPlatformSide = true;
+    }
+  });
+
   const maxPlayerX = Math.max(0, WORLD_WIDTH - player.width);
-  const nextX = player.x + player.velocityX * deltaTime;
+  const nextX = player.x + allowedDelta;
   if (nextX < 0) {
     player.x = 0;
     if (player.velocityX < 0) player.velocityX = 0;
@@ -451,30 +530,52 @@ function updateHorizontalMovement(deltaTime) {
   } else {
     player.x = nextX;
   }
+
+  if (hitPlatformSide) player.velocityX = 0;
 }
 
-function resolvePlatformLanding(previousBottom) {
-  if (player.velocityY < 0) return;
-
+function resolveVerticalCollisions(previousTop, previousBottom, deltaY, wasGrounded) {
+  if (deltaY === 0) return;
   const hitbox = getPlayerHitbox();
-  const currentBottom = hitbox.y + hitbox.height;
-  let landingPlatform = null;
+  let collisionPlatform = null;
 
+  if (deltaY > 0) {
+    const currentBottom = hitbox.y + hitbox.height;
+    platforms.forEach((platform) => {
+      const crossedTop = previousBottom <= platform.y && currentBottom >= platform.y;
+      const overlapsHorizontally = hitbox.x + hitbox.width > platform.x &&
+        hitbox.x < platform.x + platform.width;
+      if (crossedTop && overlapsHorizontally &&
+        (!collisionPlatform || platform.y < collisionPlatform.y)) {
+        collisionPlatform = platform;
+      }
+    });
+
+    if (!collisionPlatform) return;
+    player.y = collisionPlatform.y - player.hitbox.offsetY - player.hitbox.height;
+    player.velocityY = 0;
+    player.grounded = true;
+    player.coyoteTimer = COYOTE_DURATION;
+    if (!wasGrounded) player.animation.landingTimer = LANDING_ANIMATION_DURATION;
+    return;
+  }
+
+  const currentTop = hitbox.y;
   platforms.forEach((platform) => {
-    const crossedTop = previousBottom <= platform.y && currentBottom >= platform.y;
-    const overlapsPlatform = hitbox.x + hitbox.width > platform.x &&
+    const platformBottom = platform.y + platform.height;
+    const crossedBottom = previousTop >= platformBottom && currentTop <= platformBottom;
+    const overlapsHorizontally = hitbox.x + hitbox.width > platform.x &&
       hitbox.x < platform.x + platform.width;
-    if (crossedTop && overlapsPlatform &&
-      (!landingPlatform || platform.y < landingPlatform.y)) {
-      landingPlatform = platform;
+    if (crossedBottom && overlapsHorizontally &&
+      (!collisionPlatform || platformBottom > collisionPlatform.y + collisionPlatform.height)) {
+      collisionPlatform = platform;
     }
   });
 
-  if (!landingPlatform) return;
-  player.y = landingPlatform.y - player.hitbox.offsetY - player.hitbox.height;
+  if (!collisionPlatform) return;
+  player.y = collisionPlatform.y + collisionPlatform.height - player.hitbox.offsetY;
   player.velocityY = 0;
-  player.grounded = true;
-  player.coyoteTimer = COYOTE_DURATION;
+  player.grounded = false;
 }
 
 function consumeBufferedJump() {
@@ -485,9 +586,11 @@ function consumeBufferedJump() {
   player.grounded = false;
   player.jumpBufferTimer = 0;
   player.coyoteTimer = 0;
+  player.animation.landingTimer = 0;
 }
 
 function updatePlayer(deltaTime) {
+  const wasGrounded = player.grounded;
   player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - deltaTime);
   if (player.grounded) {
     player.coyoteTimer = COYOTE_DURATION;
@@ -498,14 +601,17 @@ function updatePlayer(deltaTime) {
 
   updateHorizontalMovement(deltaTime);
 
-  const previousBottom = getPlayerHitbox().y + player.hitbox.height;
+  const previousHitbox = getPlayerHitbox();
+  const previousTop = previousHitbox.y;
+  const previousBottom = previousHitbox.y + player.hitbox.height;
   player.velocityY = Math.min(
     MAX_FALL_SPEED,
     player.velocityY + GRAVITY * deltaTime
   );
-  player.y += player.velocityY * deltaTime;
+  const deltaY = player.velocityY * deltaTime;
+  player.y += deltaY;
   player.grounded = false;
-  resolvePlatformLanding(previousBottom);
+  resolveVerticalCollisions(previousTop, previousBottom, deltaY, wasGrounded);
   consumeBufferedJump();
 
   if (player.y > GAME_HEIGHT) {
@@ -520,6 +626,29 @@ function updateCamera(deltaTime) {
   const followAmount = 1 - Math.exp(-CAMERA_FOLLOW_SPEED * deltaTime);
   camera.x += (targetX - camera.x) * followAmount;
   camera.x = Math.max(0, Math.min(maxCameraX, camera.x));
+}
+
+function updatePlayerAnimation(deltaTime) {
+  const animation = player.animation;
+  animation.landingTimer = Math.max(0, animation.landingTimer - deltaTime);
+
+  let nextState;
+  if (player.grounded && animation.landingTimer > 0) {
+    nextState = "landing";
+  } else if (!player.grounded) {
+    nextState = player.velocityY < 0 ? "jumping" : "falling";
+  } else if (Math.abs(player.velocityX) > RUN_ANIMATION_THRESHOLD) {
+    nextState = "running";
+  } else {
+    nextState = "idle";
+  }
+
+  if (animation.state !== nextState) {
+    animation.state = nextState;
+    animation.elapsed = 0;
+  } else {
+    animation.elapsed += deltaTime;
+  }
 }
 
 function setGameStatus(status, message) {
@@ -545,11 +674,12 @@ function checkAnswerCollision() {
 
 function update(deltaTime) {
   gameState.elapsedTime += deltaTime;
-  if (gameState.status !== "playing") return;
-
-  updatePlayer(deltaTime);
-  updateCamera(deltaTime);
-  checkAnswerCollision();
+  if (gameState.status === "playing") {
+    updatePlayer(deltaTime);
+    updateCamera(deltaTime);
+    checkAnswerCollision();
+  }
+  updatePlayerAnimation(deltaTime);
 }
 
 function render() {
