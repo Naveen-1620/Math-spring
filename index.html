@@ -73,8 +73,83 @@
 
     <footer class="game-footer">
       <p class="controls"><kbd>←</kbd> <kbd>→</kbd> <span>move</span><span class="control-divider" aria-hidden="true"></span><kbd>Space</kbd> <span>jump</span></p>
+      <button id="instructions-button" class="instructions-button" type="button"
+        aria-controls="instructions-screen" aria-expanded="false">
+        How to play
+      </button>
       <p class="tip"><span aria-hidden="true">☀</span> Find the orb with the matching answer!</p>
     </footer>
+
+    <section id="instructions-screen" class="instructions-screen"
+      aria-labelledby="instructions-title" hidden>
+      <div class="instructions-header">
+        <div>
+          <p class="eyebrow">Your Math Sprite field guide</p>
+          <h2 id="instructions-title">How to play</h2>
+        </div>
+        <button id="back-to-game-button" class="back-button" type="button">
+          <span aria-hidden="true">←</span> Back to game
+        </button>
+      </div>
+
+      <p class="instructions-intro">
+        Explore the platforms, solve at your own pace, and grow your score.
+      </p>
+
+      <div class="instructions-grid">
+        <article class="instruction-card controls-card">
+          <div class="instruction-card-heading">
+            <span class="instruction-icon move-icon" aria-hidden="true">↔</span>
+            <h3>Move and jump</h3>
+          </div>
+          <p>Steer Math Sprite left or right, then jump onto raised platforms.</p>
+          <div class="keyboard-illustration" role="img"
+            aria-label="Move with left and right arrows or A and D. Jump with Space or the Up arrow.">
+            <div class="key-row">
+              <kbd>←</kbd><kbd>→</kbd><span>or</span><kbd>A</kbd><kbd>D</kbd>
+              <strong>Move</strong>
+            </div>
+            <div class="key-row">
+              <kbd class="wide-key">SPACE</kbd><span>or</span><kbd>↑</kbd>
+              <strong>Jump</strong>
+            </div>
+          </div>
+        </article>
+
+        <article class="instruction-card answer-card">
+          <div class="instruction-card-heading">
+            <span class="instruction-icon answer-icon" aria-hidden="true">?</span>
+            <h3>Answer the math</h3>
+          </div>
+          <p>Read the question card and choose an answer with a click or keys 1, 2, and 3.</p>
+          <p class="instruction-detail">Level 1 practices addition and subtraction; Level 2 practices multiplication and division. There is no timer.</p>
+        </article>
+
+        <article class="instruction-card collectible-card">
+          <div class="instruction-card-heading">
+            <span class="instruction-icon collectible-icon" aria-hidden="true">✦</span>
+            <h3>Collect and score</h3>
+          </div>
+          <p>There are no separate coin pickups yet. The glowing answer orb is the collectible: reach it to submit its number. A correct answer earns 1 point; a wrong answer costs 1 point, down to 0.</p>
+        </article>
+
+        <article class="instruction-card platform-card">
+          <div class="instruction-card-heading">
+            <span class="instruction-icon platform-icon" aria-hidden="true">▰</span>
+            <h3>Navigate platforms</h3>
+          </div>
+          <p>Platforms are solid and safe, not damaging hazards. Jump onto their tops and steer around their sides. There are no harmful obstacles in this version.</p>
+        </article>
+
+        <article class="instruction-card level-card">
+          <div class="instruction-card-heading">
+            <span class="instruction-icon level-icon" aria-hidden="true">★</span>
+            <h3>Keep learning</h3>
+          </div>
+          <p>Correct or incorrect answers lead to another question. Level 1 and Level 2 are practice modes, not finish-line stages; change modes with the Math level selector whenever you like.</p>
+        </article>
+      </div>
+    </section>
   </main>
 </body>
 </html>
