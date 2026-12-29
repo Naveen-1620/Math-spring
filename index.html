@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#c9f1ff">
+  <title>G0376: Math Sprite</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <main class="game-shell">
+    <header class="game-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">+</div>
+        <div>
+          <p class="eyebrow">A tiny learning adventure</p>
+          <h1>Math Sprite <span>G0376</span></h1>
+        </div>
+      </div>
+      <div class="score-card" aria-live="polite">
+        <span class="score-label"><span aria-hidden="true">★</span> SCORE</span>
+        <strong id="score">0</strong>
+      </div>
+    </header>
+
+    <section class="game-panel" aria-label="Math Sprite game">
+      <div class="game-hud">
+        <div class="mission">
+          <span class="mission-icon" aria-hidden="true">✦</span>
+          <div class="problem">
+            <span class="hud-label">Your mission · find the answer</span>
+            <strong id="math-problem">3 + 4 = ?</strong>
+          </div>
+        </div>
+        <p id="game-message" class="game-message" aria-live="polite">
+          Collect the right number!
+        </p>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="game-canvas" width="960" height="540"
+          aria-label="Platform game. Use the arrow keys or A and D to move, and Space or Up to jump.">
+          Your browser does not support the canvas element.
+        </canvas>
+      </div>
+    </section>
+
+    <footer class="game-footer">
+      <p class="controls"><kbd>←</kbd> <kbd>→</kbd> <span>move</span><span class="control-divider" aria-hidden="true"></span><kbd>Space</kbd> <span>jump</span></p>
+      <p class="tip"><span aria-hidden="true">☀</span> Land on <strong>7</strong> to solve the equation!</p>
+    </footer>
+  </main>
+</body>
+</html>
