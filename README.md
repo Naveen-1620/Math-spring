@@ -11,7 +11,7 @@ Open `index.html` in a browser. No build step or external dependencies are requi
 - **Left / Right arrow keys** or **A / D**: Move
 - **Space / Up arrow**: Jump
 
-Solve the equation by guiding Math Sprite to the matching number.
+Solve the equation by guiding Math Sprite to the matching number. Questions use addition, subtraction, multiplication, or whole-number division and can be generated at easy, medium, or hard difficulty.
 
 ## Game loop
 

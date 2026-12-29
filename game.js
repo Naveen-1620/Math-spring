@@ -23,6 +23,79 @@ const CAMERA_FOCUS_X = GAME_WIDTH * 0.4;
 const PLATFORM_CULL_MARGIN = 80;
 const PLAYER_SPAWN = { x: 80, y: 420 };
 
+const DIFFICULTY_SETTINGS = {
+  easy: { maxOperand: 10, maxFactor: 5 },
+  medium: { maxOperand: 20, maxFactor: 12 },
+  hard: { maxOperand: 100, maxFactor: 20 }
+};
+const QUESTION_OPERATIONS = ["addition", "subtraction", "multiplication", "division"];
+const OPERATION_SYMBOLS = {
+  addition: "+",
+  subtraction: "−",
+  multiplication: "×",
+  division: "÷"
+};
+
+function randomInteger(minimum, maximum) {
+  return Math.floor(Math.random() * (maximum - minimum + 1)) + minimum;
+}
+
+function generateQuestion(difficulty = "easy", operation) {
+  if (!Object.prototype.hasOwnProperty.call(DIFFICULTY_SETTINGS, difficulty)) {
+    throw new RangeError(`Unknown difficulty: ${difficulty}`);
+  }
+
+  const selectedOperation = operation === undefined
+    ? QUESTION_OPERATIONS[randomInteger(0, QUESTION_OPERATIONS.length - 1)]
+    : operation;
+  if (!Object.prototype.hasOwnProperty.call(OPERATION_SYMBOLS, selectedOperation)) {
+    throw new RangeError(`Unknown operation: ${selectedOperation}`);
+  }
+
+  const settings = DIFFICULTY_SETTINGS[difficulty];
+  let left;
+  let right;
+  let answer;
+
+  switch (selectedOperation) {
+    case "addition": {
+      left = randomInteger(1, settings.maxOperand);
+      right = randomInteger(1, settings.maxOperand);
+      answer = left + right;
+      break;
+    }
+    case "subtraction": {
+      const firstNumber = randomInteger(1, settings.maxOperand);
+      const secondNumber = randomInteger(1, settings.maxOperand);
+      left = Math.max(firstNumber, secondNumber);
+      right = Math.min(firstNumber, secondNumber);
+      answer = left - right;
+      break;
+    }
+    case "multiplication": {
+      left = randomInteger(1, settings.maxFactor);
+      right = randomInteger(1, settings.maxFactor);
+      answer = left * right;
+      break;
+    }
+    case "division": {
+      right = randomInteger(1, settings.maxOperand);
+      answer = randomInteger(1, Math.floor(settings.maxOperand / right));
+      left = right * answer;
+      break;
+    }
+  }
+
+  return {
+    difficulty,
+    operation: selectedOperation,
+    left,
+    right,
+    answer,
+    text: `${left} ${OPERATION_SYMBOLS[selectedOperation]} ${right} = ?`
+  };
+}
+
 const keys = new Set();
 const platforms = [
   { x: 0, y: 480, width: WORLD_WIDTH, height: 60 },
@@ -88,7 +161,9 @@ const gameState = {
   status: "ready",
   score: 0,
   elapsedTime: 0,
-  previousTimestamp: null
+  previousTimestamp: null,
+  difficulty: "easy",
+  question: generateQuestion("easy")
 };
 
 function drawBackground() {
