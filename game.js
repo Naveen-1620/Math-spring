@@ -10,6 +10,8 @@ const WORLD_WIDTH = 3400;
 const GRAVITY = 1980;
 const JUMP_VELOCITY = -720;
 const MAX_FALL_SPEED = 1200;
+const JUMP_BUFFER_DURATION = 0.12;
+const COYOTE_DURATION = 0.1;
 const MAX_MOVE_SPEED = 260;
 const MOVE_ACCELERATION = 1800;
 const MOVE_FRICTION = 2200;
@@ -50,7 +52,9 @@ const player = {
   },
   velocityX: 0,
   velocityY: 0,
-  grounded: false
+  grounded: false,
+  jumpBufferTimer: 0,
+  coyoteTimer: 0
 };
 
 const answer = {
@@ -412,6 +416,8 @@ function resetPlayer() {
   player.velocityX = 0;
   player.velocityY = 0;
   player.grounded = false;
+  player.jumpBufferTimer = 0;
+  player.coyoteTimer = 0;
 }
 
 function updateHorizontalMovement(deltaTime) {
@@ -468,9 +474,28 @@ function resolvePlatformLanding(previousBottom) {
   player.y = landingPlatform.y - player.hitbox.offsetY - player.hitbox.height;
   player.velocityY = 0;
   player.grounded = true;
+  player.coyoteTimer = COYOTE_DURATION;
+}
+
+function consumeBufferedJump() {
+  const canJump = player.grounded || player.coyoteTimer > 0;
+  if (player.jumpBufferTimer <= 0 || !canJump) return;
+
+  player.velocityY = JUMP_VELOCITY;
+  player.grounded = false;
+  player.jumpBufferTimer = 0;
+  player.coyoteTimer = 0;
 }
 
 function updatePlayer(deltaTime) {
+  player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - deltaTime);
+  if (player.grounded) {
+    player.coyoteTimer = COYOTE_DURATION;
+  } else {
+    player.coyoteTimer = Math.max(0, player.coyoteTimer - deltaTime);
+  }
+  consumeBufferedJump();
+
   updateHorizontalMovement(deltaTime);
 
   const previousBottom = getPlayerHitbox().y + player.hitbox.height;
@@ -481,6 +506,7 @@ function updatePlayer(deltaTime) {
   player.y += player.velocityY * deltaTime;
   player.grounded = false;
   resolvePlatformLanding(previousBottom);
+  consumeBufferedJump();
 
   if (player.y > GAME_HEIGHT) {
     resetPlayer();
@@ -556,15 +582,13 @@ function gameLoop(timestamp) {
 
 function handleKeyDown(event) {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  const isJumpKey = event.key === " " || event.key === "ArrowUp";
   if (["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(event.key)) {
     event.preventDefault();
   }
 
   keys.add(key);
-  if ((event.key === " " || event.key === "ArrowUp") && player.grounded) {
-    player.velocityY = JUMP_VELOCITY;
-    player.grounded = false;
-  }
+  if (isJumpKey && !event.repeat) player.jumpBufferTimer = JUMP_BUFFER_DURATION;
 }
 
 function handleKeyUp(event) {
@@ -575,6 +599,7 @@ function handleKeyUp(event) {
 function handleWindowBlur() {
   keys.clear();
   player.velocityX = 0;
+  player.jumpBufferTimer = 0;
 }
 
 function initializeGame() {
