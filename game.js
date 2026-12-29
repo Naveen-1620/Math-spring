@@ -433,8 +433,17 @@ function updateHorizontalMovement(deltaTime) {
     }
   }
 
-  player.x += player.velocityX * deltaTime;
-  player.x = Math.max(0, Math.min(WORLD_WIDTH - player.width, player.x));
+  const maxPlayerX = Math.max(0, WORLD_WIDTH - player.width);
+  const nextX = player.x + player.velocityX * deltaTime;
+  if (nextX < 0) {
+    player.x = 0;
+    if (player.velocityX < 0) player.velocityX = 0;
+  } else if (nextX > maxPlayerX) {
+    player.x = maxPlayerX;
+    if (player.velocityX > 0) player.velocityX = 0;
+  } else {
+    player.x = nextX;
+  }
 }
 
 function updatePlayer(deltaTime) {
@@ -550,6 +559,11 @@ function handleKeyUp(event) {
   keys.delete(key);
 }
 
+function handleWindowBlur() {
+  keys.clear();
+  player.velocityX = 0;
+}
+
 function initializeGame() {
   if (!canvas || !context || !scoreElement || !messageElement) {
     if (messageElement) {
@@ -562,7 +576,7 @@ function initializeGame() {
   canvas.height = GAME_HEIGHT;
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("keyup", handleKeyUp);
-  window.addEventListener("blur", () => keys.clear());
+  window.addEventListener("blur", handleWindowBlur);
   setGameStatus("playing", "Collect the right number!");
   requestAnimationFrame(gameLoop);
 }
